@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plathix\DevBin\I18nCatalog;
+
+use Plathix\DevBin\Support\PluginContext;
+use Plathix\DevBin\Support\Process;
+
+/**
+ * Страховочная сетка, не механизм: каталог переводов репозитория совпадает с тем, что пишет генератор, и полон
+ *   1. каталог ровно такой, какой пишет генератор (`bin/build-i18n.sh --check`): добавленная или удалённая строка
+ *      без перегенерации, правка руками, лишний производный файл под `languages/`;
+ *   2. у каждой строки кода есть перевод, кроме принятого долга в `bin/i18n-baseline-<слаг>.txt`.
+ * Генератор и проверка полноты остаются скриптами репозитория; здесь они только вызываются.
+ */
+final class SyncCheck
+{
+	/**
+	 * @return list<string> провалы; пусто — каталог совпадает с генератором и полон
+	 * @throws \RuntimeException нет конфига или временный каталог не создан
+	 */
+	public function check(string $root): array
+	{
+		$root = rtrim($root, '/');
+		$ctx  = PluginContext::detect($root);
+		$cfg  = Config::load($root);
+		$run  = Process::run([ 'bash', $root . '/bin/build-i18n.sh', '--check' ], $root);
+		if ($run['code'] !== 0) {
+			return [ 'the translation catalog is not in sync with the code: ' . trim($run['output']) ];
+		}
+		$out = sys_get_temp_dir() . '/plx-i18n-out-' . bin2hex(random_bytes(5));
+		mkdir($out, 0777, true);
+		try {
+			$gen = Process::run([ 'bash', $root . '/bin/build-i18n.sh', '--out=' . $out ], $root);
+			if ($gen['code'] !== 0) {
+				return [ 'build-i18n.sh --out не выполнен: ' . trim($gen['output']) ];
+			}
+			$baseline = 'bin/i18n-baseline-' . $ctx->slug . '.txt';
+			$failures = [];
+			foreach ($cfg->locales as $locale) {
+				$done = Process::run([ 'bash', $root . '/bin/check-i18n-completeness.sh', $out . '/' . $cfg->textDomain . '-' . $locale . '.po', $root . '/' . $baseline ], $root);
+				if ($done['code'] !== 0) {
+					$failures[] = $cfg->textDomain . '-' . $locale . ': untranslated strings beyond ' . $baseline . '.';
+				}
+			}
+			return $failures;
+		} finally {
+			array_map('unlink', glob($out . '/*') ?: []);
+			rmdir($out);
+		}
+	}
+}

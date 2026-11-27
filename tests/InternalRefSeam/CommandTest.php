@@ -14,6 +14,9 @@ use Plathix\DevBin\InternalRefSeam\Command;
 
 final class CommandTest extends TestCase {
 
+	/** The tag is assembled from parts so that this repository never contains it as text. */
+	private const TAG = '@internal' . '-ref(x)';
+
 	private string $root = '';
 
 	protected function setUp(): void {
@@ -33,7 +36,7 @@ final class CommandTest extends TestCase {
 	}
 
 	public function test_clean_tree_exits_zero_and_counts_the_tag_lines(): void {
-		$this->write( 'src/a.php', "<?php\n// Whole sentence. @internal-ref(x)\n" );
+		$this->write( 'src/a.php', "<?php\n// Whole sentence. " . self::TAG . "\n" );
 
 		list( $code, $stdout, $stderr ) = $this->run_command( array( $this->root . '/src' ) );
 
@@ -45,7 +48,7 @@ final class CommandTest extends TestCase {
 	}
 
 	public function test_a_ragged_comment_exits_one_with_file_line_class_and_text(): void {
-		$this->write( 'src/a.php', "<?php\n\n// see the docs, @internal-ref(x)\n" );
+		$this->write( 'src/a.php', "<?php\n\n// see the docs, " . self::TAG . "\n" );
 
 		list( $code, $stdout, $stderr ) = $this->run_command( array( $this->root . '/src' ) );
 
@@ -56,8 +59,8 @@ final class CommandTest extends TestCase {
 	}
 
 	public function test_a_single_file_path_is_scanned_when_it_is_php(): void {
-		$file = $this->write( 'one.php', "<?php\n// @internal-ref(x)\n" );
-		$text = $this->write( 'two.txt', "// @internal-ref(x)\n" );
+		$file = $this->write( 'one.php', "<?php\n// " . self::TAG . "\n" );
+		$text = $this->write( 'two.txt', "// " . self::TAG . "\n" );
 
 		list( $code ) = $this->run_command( array( $file, $text ) );
 
@@ -65,9 +68,9 @@ final class CommandTest extends TestCase {
 	}
 
 	public function test_excluded_directories_are_not_scanned(): void {
-		$this->write( 'src/vendor/a.php', "<?php\n// @internal-ref(x)\n" );
-		$this->write( 'src/PhpstanRules/b.php', "<?php\n// @internal-ref(x)\n" );
-		$this->write( 'src/__tests__/c.php', "<?php\n// @internal-ref(x)\n" );
+		$this->write( 'src/vendor/a.php', "<?php\n// " . self::TAG . "\n" );
+		$this->write( 'src/PhpstanRules/b.php', "<?php\n// " . self::TAG . "\n" );
+		$this->write( 'src/__tests__/c.php', "<?php\n// " . self::TAG . "\n" );
 
 		list( $code, , $stderr ) = $this->run_command( array( $this->root . '/src' ) );
 
@@ -78,7 +81,7 @@ final class CommandTest extends TestCase {
 	public function test_classes_are_listed_by_descending_count(): void {
 		$this->write(
 			'src/a.php',
-			"<?php\n// a, @internal-ref(x)\n// b, @internal-ref(x)\n// c @internal-ref(x).\n"
+			"<?php\n// a, " . self::TAG . "\n// b, " . self::TAG . "\n// c " . self::TAG . ".\n"
 		);
 
 		list( , , $stderr ) = $this->run_command( array( $this->root . '/src' ) );
@@ -90,7 +93,7 @@ final class CommandTest extends TestCase {
 	}
 
 	public function test_invalid_utf8_files_are_skipped_not_fatal(): void {
-		$this->write( 'src/bad.php', "<?php\n// \xff\xfe @internal-ref(x)\n" );
+		$this->write( 'src/bad.php', "<?php\n// \xff\xfe " . self::TAG . "\n" );
 
 		list( $code ) = $this->run_command( array( $this->root . '/src' ) );
 

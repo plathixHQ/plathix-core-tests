@@ -11,12 +11,27 @@ PHP 8.1 or newer, `ext-mbstring`, Composer.
 | Command | What it does |
 |---|---|
 | `bin/check-internal-ref-seam <path>...` | Reports comment lines that would be left ragged once their internal reference tag is removed. Exit 0: none, 1: at least one, 2: usage error. |
+| `bin/check-keys <repo>` | `plathix_*` transient and cache keys are not written as literals in calls or assigned outside the keys owner. |
+| `bin/check-php81-compat <repo> [file...]` | No PHP 8.2-only constructs (readonly classes, DNF types, standalone null/true/false types). |
+| `bin/check-safehtml-echo-gate <repo>` | No direct echo of `wp_kses()` results and no `: string` function returning one. |
+| `bin/check-i18n-duplicate-translator-comments (--repo=<repo> \| <dir>...)` | One msgid does not carry two different translator comments. |
+| `bin/check-no-new-test-mask-guards <repo>` | No new `function_exists()` / `class_exists()` guards in tests outside the allow-list and baseline. |
+| `bin/find-managed-place-exit --free-root=<Free> <repo>` | A managed place path never leaves its owner. |
+| `bin/check-suppression-justification <repo> [range]` | Every new `phpcs:ignore` / `phpcs:disable` carries a reason. |
+| `bin/class-H1a <pro-root> <free-src>` | PRO does not consume a Free symbol that does not exist. |
+| `bin/check-option-write-orphans <repo>` | No option or transient is written without a reader. |
+| `bin/check-published-bin-comments --free-root=<Free> <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
+| `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
+
+Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly run.
 
 ## Development
 
 ```bash
 composer install
-composer test   # phpunit
+composer test        # phpunit, fast suite (runs against ../Free and ../Pro)
+composer test:heavy  # two real PRO archive builds
+composer test:full   # both
 composer stan   # phpstan, level 8
 ```
 

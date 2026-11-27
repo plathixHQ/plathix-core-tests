@@ -12,6 +12,10 @@
 	<testsuites>
 		<testsuite name="dev-bin">
 			<directory>tests</directory>
+			<exclude>tests/Heavy</exclude>
+		</testsuite>
+		<testsuite name="heavy">
+			<directory>tests/Heavy</directory>
 		</testsuite>
 	</testsuites>
 	<source>

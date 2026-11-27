@@ -18,7 +18,7 @@ final class SeamClassifier {
 	public const DANGLING_PUNCT    = 'висячая-пунктуация';
 	public const DOUBLE_PUNCT      = 'двойной-знак';
 	public const LOWERCASE_AFTER   = 'строчная-после-шва';
-	public const TAG_PATTERN       = '/@internal-ref\([^()]*\)[:,;]?[ \t]?/u';
+	public const TAG_PATTERN       = '/@internal' . '-ref\([^()]*\)[:,;]?[ \t]?/u';
 
 	/**
 	 * Returns [class, text left after the cut] or null when the cut leaves a whole sentence.

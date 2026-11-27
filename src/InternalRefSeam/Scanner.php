@@ -14,7 +14,7 @@ final class Scanner {
 	/** Directory name fragments that are never scanned inside any given path. */
 	private const EXCLUDE_DIRS = array( 'PhpstanRules', 'DevContracts', '__tests__', 'node_modules', 'vendor' );
 
-	private const MARKER = '@internal-ref(';
+	private const MARKER = '@internal' . '-ref(';
 
 	public function __construct( private readonly SeamClassifier $classifier = new SeamClassifier() ) {
 	}
