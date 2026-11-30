@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\I18nCatalog;
 
+use Plathix\DevBin\I18nCompleteness\Command as CompletenessCommand;
 use Plathix\DevBin\Support\PluginContext;
 use Plathix\DevBin\Support\Process;
 
@@ -12,7 +13,7 @@ use Plathix\DevBin\Support\Process;
  *   1. каталог ровно такой, какой пишет генератор (`bin/build-i18n.sh --check`): добавленная или удалённая строка
  *      без перегенерации, правка руками, лишний производный файл под `languages/`;
  *   2. у каждой строки кода есть перевод, кроме принятого долга в `bin/i18n-baseline-<слаг>.txt`.
- * Генератор и проверка полноты остаются скриптами репозитория; здесь они только вызываются.
+ * Генератор остаётся скриптом репозитория и здесь только вызывается; проверка полноты — команда этого же репозитория (`I18nCompleteness\Command`), второй копии правил нет.
  */
 final class SyncCheck
 {
@@ -39,8 +40,7 @@ final class SyncCheck
 			$baseline = 'bin/i18n-baseline-' . $ctx->slug . '.txt';
 			$failures = [];
 			foreach ($cfg->locales as $locale) {
-				$done = Process::run([ 'bash', $root . '/bin/check-i18n-completeness.sh', $out . '/' . $cfg->textDomain . '-' . $locale . '.po', $root . '/' . $baseline ], $root);
-				if ($done['code'] !== 0) {
+				if ($this->completenessCode($out . '/' . $cfg->textDomain . '-' . $locale . '.po', $root . '/' . $baseline) !== 0) {
 					$failures[] = $cfg->textDomain . '-' . $locale . ': untranslated strings beyond ' . $baseline . '.';
 				}
 			}
@@ -49,5 +49,16 @@ final class SyncCheck
 			array_map('unlink', glob($out . '/*') ?: []);
 			rmdir($out);
 		}
+	}
+
+	private function completenessCode(string $po, string $baseline): int
+	{
+		$sink = fopen('php://memory', 'w+');
+		if ($sink === false) {
+			throw new \RuntimeException('не удалось открыть временный поток');
+		}
+		$code = ( new CompletenessCommand() )->run([ $po, $baseline ], $sink, $sink);
+		fclose($sink);
+		return $code;
 	}
 }
