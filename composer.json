@@ -36,7 +36,8 @@
 		"bin/wp-cli-command-list",
 		"bin/check-published-bin-comments",
 		"bin/bump-version",
-		"bin/check-test-isolation"
+		"bin/check-test-isolation",
+		"bin/find-orphan-vendor-files"
 	],
 	"config": {
 		"optimize-autoloader": true,

@@ -24,6 +24,7 @@ PHP 8.1 or newer, `ext-mbstring`, Composer.
 | `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
 | `bin/bump-version <repo> X.Y.Z` | Sets the plugin version in the main file header, the version constant in `includes/bootstrap.php` and, where the plugin has one, the `Stable tag` in `readme.txt`. Exit 0: done, 2: refused (bad version, missing file, nothing to replace); on refusal no file is changed. |
 | `bin/check-test-isolation <repo> [tests-dir]` | Runs every `*Test.php` through phpunit on its own, each with a private temp dir. Catches tests that pass only in the full run and tests that leave files in their temp dir. Exit 0: clean, 1: a file fails alone (run stops) or leaves residue, 2: cannot run (no phpunit, no tests dir). |
+| `bin/find-orphan-vendor-files <stage> <classmap.php> <psr4.php> <installed.json> <pkg>...` | Lists `.php` files inside prod vendor packages that no composer autoload mode reaches (one `vendor/<pkg>/<path>` per line; empty = all covered). Findings do not change the exit code; exit 2: input files missing or unreadable. |
 
 Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly run.
 
