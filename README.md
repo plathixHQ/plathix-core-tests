@@ -22,11 +22,9 @@ PHP 8.1 or newer, `ext-mbstring`, Composer.
 | `bin/check-option-write-orphans <repo>` | No option or transient is written without a reader. |
 | `bin/check-published-bin-comments --free-root=<Free> <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
 | `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
-| `bin/bump-version <repo> X.Y.Z` | Sets the plugin version in the main file header, the version constant in `includes/bootstrap.php` and, where the plugin has one, the `Stable tag` in `readme.txt`. Exit 0: done, 2: refused (bad version, missing file, nothing to replace); on refusal no file is changed. |
 | `bin/check-test-isolation <repo> [tests-dir]` | Runs every `*Test.php` through phpunit on its own, each with a private temp dir. Catches tests that pass only in the full run and tests that leave files in their temp dir. Exit 0: clean, 1: a file fails alone (run stops) or leaves residue, 2: cannot run (no phpunit, no tests dir). |
 | `bin/find-orphan-vendor-files <stage> <classmap.php> <psr4.php> <installed.json> <pkg>...` | Lists `.php` files inside prod vendor packages that no composer autoload mode reaches (one `vendor/<pkg>/<path>` per line; empty = all covered). Findings do not change the exit code; exit 2: input files missing or unreadable. |
 | `bin/check-i18n-completeness [--report-stale-baseline\|--list-new] <po> <baseline>` | Fails on translated-catalog debt not listed in the baseline: untranslated entries, partly filled plural forms, and "glued" translations (two variants in one string). `--report-stale-baseline` lists baseline lines already translated; `--list-new` prints new debt and exits 0. Pure PHP, no gettext tools. Exit 2: no file, bad arguments, plurals without `nplurals`. |
-| `bin/build-i18n <repo> [--update-catalog\|--check\|--out=<dir>]` | Translation generator: rewrites `languages/<domain>-<locale>.po` in canonical form (`--update-catalog`, default), verifies the repository catalogs against what the generator would write and that git tracks only catalogs under `languages/` (`--check`), or builds the full set (`.po`, per-bundle `.json`, `.mo`) into a directory (`--out=`). Needs WP-CLI with i18n-command >= 2.7 and GNU gettext. Exit 2: bad arguments, missing config or tools. |
 
 Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly run.
 

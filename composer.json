@@ -35,11 +35,9 @@
 		"bin/check-option-write-orphans",
 		"bin/wp-cli-command-list",
 		"bin/check-published-bin-comments",
-		"bin/bump-version",
 		"bin/check-test-isolation",
 		"bin/find-orphan-vendor-files",
-		"bin/check-i18n-completeness",
-		"bin/build-i18n"
+		"bin/check-i18n-completeness"
 	],
 	"config": {
 		"optimize-autoloader": true,

@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Plathix\DevBin\I18nBuild\Command;
 use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Генератор переводов. WP-CLI подменён исполняемой заглушкой (она отдаёт заранее заготовленные `.pot` и JSON),
+ * Генератор переводов (`core-bin`, JS на node). WP-CLI подменён исполняемой заглушкой (она отдаёт заранее заготовленные `.pot` и JSON),
  * gettext — настоящий: проверяется логика генератора и канон каталога, а не WP-CLI.
  */
 final class I18nBuildCommandTest extends TestCase
@@ -21,8 +20,10 @@ final class I18nBuildCommandTest extends TestCase
 
 	protected function setUp(): void
 	{
-		if (Process::which('msgmerge') === null || Process::which('msgattrib') === null || Process::which('msgcat') === null) {
-			self::markTestSkipped('GNU gettext не установлен');
+		foreach ([ 'msgmerge', 'msgattrib', 'msgcat' ] as $tool) {
+			if (Process::run([ 'which', $tool ])['code'] !== 0) {
+				self::markTestSkipped('GNU gettext не установлен');
+			}
 		}
 		$this->dir  = sys_get_temp_dir() . '/plx-i18nb-' . bin2hex(random_bytes(4));
 		$this->repo = $this->dir . '/repo';
@@ -72,14 +73,7 @@ PHP);
 	 */
 	private function gate(array $args): array
 	{
-		$out = fopen('php://memory', 'w+');
-		$err = fopen('php://memory', 'w+');
-		self::assertIsResource($out);
-		self::assertIsResource($err);
-		$rc = ( new Command() )->run($args, $out, $err);
-		rewind($out);
-		rewind($err);
-		return [ $rc, (string) stream_get_contents($out), (string) stream_get_contents($err) ];
+		return CoreBin::run('build-i18n', $args);
 	}
 
 	private function po(): string

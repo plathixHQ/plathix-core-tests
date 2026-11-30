@@ -14,8 +14,6 @@ final class PluginContext
 		public readonly string $root,
 		public readonly string $slug,
 		public readonly string $keysOwnerFile,
-		public readonly string $versionConstant,
-		public readonly bool $hasReadmeStableTag,
 	) {
 	}
 
@@ -30,14 +28,11 @@ final class PluginContext
 			if (preg_match('/^\s*\*\s*Plugin Name:/m', $head) === 1) {
 				$slug = basename($file, '.php');
 				// Free держит единственного владельца ключей кэша; у PRO его нет, второй не создаётся.
-				// PRO не на WP.org: у него нет `Stable tag`, это решение продукта, а не факт файловой системы.
 				$isFree = $slug === 'plathix';
 				return new self(
 					rtrim($root, '/'),
 					$slug,
-					$isFree ? 'src/Infrastructure/Keys.php' : '',
-					$isFree ? 'PLATHIX_VERSION' : 'PLATHIX_PRO_VERSION',
-					$isFree
+					$isFree ? 'src/Infrastructure/Keys.php' : ''
 				);
 			}
 		}

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Plathix\DevBin\Bump\Command;
 
 final class BumpVersionCommandTest extends TestCase
 {
@@ -50,7 +49,7 @@ final class BumpVersionCommandTest extends TestCase
 	public function testFreeTreeIsBumpedInAllThreePlacesAndNothingElseChanges(): void
 	{
 		$this->tree = $this->freeTree();
-		[ $rc, $out ] = CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		[ $rc, $out ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		self::assertSame(0, $rc);
 		self::assertSame("plathix version bumped: 1.0.0 -> 2.3.4\n  updated: plathix.php\n  updated: includes/bootstrap.php\n  updated: readme.txt\n", $out);
 		$after = $this->snapshot($this->tree);
@@ -63,7 +62,7 @@ final class BumpVersionCommandTest extends TestCase
 	{
 		$this->tree = $this->proTree();
 		$this->tree->put('readme.txt', "Stable tag: 1.0.0\n");
-		[ $rc, $out ] = CommandRunner::run(new Command(), [ $this->tree->root, '1.2.0' ]);
+		[ $rc, $out ] = CoreBin::run('bump-version', [ $this->tree->root, '1.2.0' ]);
 		self::assertSame(0, $rc);
 		self::assertSame("plathix-pro version bumped: 1.0.0 -> 1.2.0\n  updated: plathix-pro.php\n  updated: includes/bootstrap.php\n", $out);
 		$after = $this->snapshot($this->tree);
@@ -74,9 +73,9 @@ final class BumpVersionCommandTest extends TestCase
 	public function testRepeatedRunWithSameVersionIsIdempotent(): void
 	{
 		$this->tree = $this->freeTree();
-		CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		$first = $this->snapshot($this->tree);
-		[ $rc ] = CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		[ $rc ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		self::assertSame(0, $rc);
 		self::assertSame($first, $this->snapshot($this->tree));
 	}
@@ -102,7 +101,7 @@ final class BumpVersionCommandTest extends TestCase
 		$this->tree = $this->freeTree();
 		$before     = $this->snapshot($this->tree);
 		$args       = array_map(fn (string $a): string => $a === '@root' ? $this->tree->root : $a, $args);
-		[ $rc, , $err ] = CommandRunner::run(new Command(), $args);
+		[ $rc, , $err ] = CoreBin::run('bump-version', $args);
 		self::assertSame(2, $rc);
 		self::assertNotSame('', $err);
 		self::assertSame($before, $this->snapshot($this->tree));
@@ -123,7 +122,7 @@ final class BumpVersionCommandTest extends TestCase
 		$this->tree = $this->freeTree();
 		unlink($this->tree->root . '/' . $remove);
 		$before = $this->snapshot($this->tree);
-		[ $rc, , $err ] = CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		[ $rc, , $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString($message, $err);
 		self::assertSame($before, $this->snapshot($this->tree));
@@ -134,7 +133,7 @@ final class BumpVersionCommandTest extends TestCase
 		$this->tree = $this->freeTree();
 		$this->tree->put('plathix.php', "<?php\n/**\n * Plugin Name: Test\n */\n");
 		$before = $this->snapshot($this->tree);
-		[ $rc, , $err ] = CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		[ $rc, , $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('could not find current Version', $err);
 		self::assertSame($before, $this->snapshot($this->tree));
@@ -149,7 +148,7 @@ final class BumpVersionCommandTest extends TestCase
 		$this->tree = $this->freeTree();
 		$this->tree->put('includes/bootstrap.php', "<?php\ndefine('PLATHIX_OTHER', '1.0.0');\n");
 		$before = $this->snapshot($this->tree);
-		[ $rc, $out, $err ] = CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		[ $rc, $out, $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		self::assertSame(2, $rc);
 		self::assertSame('', $out);
 		self::assertStringContainsString('PLATHIX_VERSION', $err);
@@ -158,7 +157,7 @@ final class BumpVersionCommandTest extends TestCase
 		$this->tree->put('includes/bootstrap.php', "<?php\ndefine('PLATHIX_VERSION', '1.0.0');\n");
 		$this->tree->put('readme.txt', "=== Test ===\nno tag here\n");
 		$before = $this->snapshot($this->tree);
-		[ $rc, , $err ] = CommandRunner::run(new Command(), [ $this->tree->root, '2.3.4' ]);
+		[ $rc, , $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('Stable tag', $err);
 		self::assertSame($before, $this->snapshot($this->tree));
@@ -169,7 +168,7 @@ final class BumpVersionCommandTest extends TestCase
 		$dir = sys_get_temp_dir() . '/plx-empty-' . bin2hex(random_bytes(6));
 		mkdir($dir);
 		try {
-			[ $rc, , $err ] = CommandRunner::run(new Command(), [ $dir, '2.3.4' ]);
+			[ $rc, , $err ] = CoreBin::run('bump-version', [ $dir, '2.3.4' ]);
 			self::assertSame(2, $rc);
 			self::assertStringContainsString('Plugin Name', $err);
 		} finally {
