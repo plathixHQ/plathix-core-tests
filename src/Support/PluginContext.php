@@ -7,7 +7,7 @@ namespace Plathix\DevBin\Support;
 /**
  * Контекст плагина по корню репозитория: слаг — имя главного файла (единственный `*.php` в корне
  * с заголовком `Plugin Name:`); различия продукта — данные его профиля `bin/product-profile.json`
- * (`keys_owner_file`; нет профиля или ключа — владельца ключей нет). Пакет не содержит знаний о конкретных продуктах.
+ * (`keys_owner_file` — нет ключа: владельца ключей нет; `version_constant`, `readme_stable_tag` — нет ключа: null). Пакет не содержит знаний о конкретных продуктах.
  */
 final class PluginContext
 {
@@ -15,6 +15,8 @@ final class PluginContext
 		public readonly string $root,
 		public readonly string $slug,
 		public readonly string $keysOwnerFile,
+		public readonly ?string $versionConstant = null,
+		public readonly ?bool $readmeStableTag = null,
 	) {
 	}
 
@@ -30,7 +32,9 @@ final class PluginContext
 				$slug    = basename($file, '.php');
 				$profile = json_decode((string) @file_get_contents(rtrim($root, '/') . '/bin/product-profile.json'), true);
 				$owner   = is_array($profile) && is_string($profile['keys_owner_file'] ?? null) ? $profile['keys_owner_file'] : '';
-				return new self(rtrim($root, '/'), $slug, $owner);
+				$const   = is_array($profile) && is_string($profile['version_constant'] ?? null) && $profile['version_constant'] !== '' ? $profile['version_constant'] : null;
+				$stable  = is_array($profile) && is_bool($profile['readme_stable_tag'] ?? null) ? $profile['readme_stable_tag'] : null;
+				return new self(rtrim($root, '/'), $slug, $owner, $const, $stable);
 			}
 		}
 		throw new \RuntimeException('не найден главный файл плагина (нет *.php с заголовком "Plugin Name:") в ' . $root);

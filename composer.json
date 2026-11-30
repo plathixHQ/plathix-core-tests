@@ -37,7 +37,8 @@
 		"bin/check-published-bin-comments",
 		"bin/check-test-isolation",
 		"bin/find-orphan-vendor-files",
-		"bin/check-i18n-completeness"
+		"bin/check-i18n-completeness",
+		"bin/verify-release-version"
 	],
 	"config": {
 		"optimize-autoloader": true,
