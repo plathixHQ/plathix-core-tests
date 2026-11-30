@@ -175,4 +175,20 @@ final class BumpVersionCommandTest extends TestCase
 			rmdir($dir);
 		}
 	}
+
+	public function testProfileCanComeFromAnotherDirectoryForAStageWithoutBin(): void
+	{
+		$this->tree = $this->freeTree();
+		$stage      = sys_get_temp_dir() . '/plx-stage-ver-' . bin2hex(random_bytes(4));
+		mkdir($stage . '/includes', 0777, true);
+		foreach ([ 'plathix.php', 'includes/bootstrap.php', 'readme.txt' ] as $rel) {
+			copy($this->tree->root . '/' . $rel, $stage . '/' . $rel);
+		}
+		self::assertSame(2, CoreBin::run('bump-version', [ $stage, '2.3.4' ])[0], 'в stage нет bin/product-profile.json');
+		[ $rc, $out ] = CoreBin::run('bump-version', [ $stage, '2.3.4', '--profile=' . $this->tree->root ]);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString('Stable tag: 2.3.4', (string) file_get_contents($stage . '/readme.txt'));
+		self::assertStringContainsString("'PLATHIX_VERSION', '2.3.4'", (string) file_get_contents($stage . '/includes/bootstrap.php'));
+		TempTree::remove($stage);
+	}
 }
