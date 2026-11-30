@@ -85,6 +85,7 @@ final class CiWpCoreSnapshotTest extends TestCase
 			);
 		}
 		foreach ($procs as $proc) {
+			self::assertIsResource($proc);
 			self::assertSame(0, proc_close($proc));
 		}
 		self::assertFileExists($this->dir . '/a/wp-load.php');
