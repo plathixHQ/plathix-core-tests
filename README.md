@@ -22,6 +22,7 @@ PHP 8.1 or newer, `ext-mbstring`, Composer.
 | `bin/check-option-write-orphans <repo>` | No option or transient is written without a reader. |
 | `bin/check-published-bin-comments --free-root=<Free> <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
 | `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
+| `bin/bump-version <repo> X.Y.Z` | Sets the plugin version in the main file header, the version constant in `includes/bootstrap.php` and, where the plugin has one, the `Stable tag` in `readme.txt`. Exit 0: done, 2: refused (bad version, missing file, nothing to replace); on refusal no file is changed. |
 
 Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly run.
 

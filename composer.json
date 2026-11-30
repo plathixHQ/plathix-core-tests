@@ -34,7 +34,8 @@
 		"bin/class-H1a",
 		"bin/check-option-write-orphans",
 		"bin/wp-cli-command-list",
-		"bin/check-published-bin-comments"
+		"bin/check-published-bin-comments",
+		"bin/bump-version"
 	],
 	"config": {
 		"optimize-autoloader": true,
