@@ -16,15 +16,16 @@ final class CoreBin
 	/**
 	 * @param list<string>        $args
 	 * @param array<string,string> $env добавка к окружению
+	 * @param string|null          $cwd рабочий каталог запуска
 	 * @return array{0:int,1:string,2:string} код выхода, stdout, stderr
 	 */
-	public static function run(string $script, array $args, array $env = []): array
+	public static function run(string $script, array $args, array $env = [], ?string $cwd = null): array
 	{
 		$proc = proc_open(
 			array_merge([ 'node', SupportCoreBin::script($script) ], $args),
 			[ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ],
 			$pipes,
-			null,
+			$cwd,
 			$env === [] ? null : array_merge(getenv(), $env)
 		);
 		if (! is_resource($proc)) {
