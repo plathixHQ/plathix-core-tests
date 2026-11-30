@@ -159,11 +159,13 @@ final class ZipCompositionCommandTest extends TestCase
 
 	public function testMissingZipSectionArtifactOrBadRegexAndArgumentsAreRefused(): void
 	{
-		self::assertSame(2, $this->check($this->dir . '/nope.zip')[0]);
+		$codes   = [];
+		$codes[] = $this->check($this->dir . '/nope.zip')[0];
 		$this->profile([ 'blocked_paths' => [ '(' ] ]);
-		self::assertSame(2, $this->check($this->zip($this->clean()))[0]);
+		$codes[] = $this->check($this->zip($this->clean()))[0];
 		unlink($this->tree->root . '/bin/zip-profile.json');
-		self::assertSame(2, $this->check($this->zip($this->clean()))[0]);
-		self::assertSame(2, CommandRunner::run(new Command(), explode(',', 'only-one'))[0]);
+		$codes[] = $this->check($this->zip($this->clean()))[0];
+		$codes[] = CommandRunner::run(new Command(), explode(',', 'only-one'))[0];
+		self::assertSame([ 2, 2, 2, 2 ], $codes);
 	}
 }
