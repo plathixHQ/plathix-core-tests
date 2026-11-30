@@ -20,7 +20,7 @@ final class CommandTest extends TestCase {
 	private string $root = '';
 
 	protected function setUp(): void {
-		$this->root = sys_get_temp_dir() . '/dev-bin-seam-' . bin2hex( random_bytes( 6 ) );
+		$this->root = sys_get_temp_dir() . '/core-tests-seam-' . bin2hex( random_bytes( 6 ) );
 		mkdir( $this->root, 0777, true );
 	}
 

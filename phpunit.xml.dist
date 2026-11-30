@@ -10,7 +10,7 @@
 	cacheDirectory=".phpunit.cache"
 >
 	<testsuites>
-		<testsuite name="dev-bin">
+		<testsuite name="core-tests">
 			<directory>tests</directory>
 			<exclude>tests/Heavy</exclude>
 		</testsuite>
