@@ -38,7 +38,8 @@
 		"bin/check-test-isolation",
 		"bin/find-orphan-vendor-files",
 		"bin/check-i18n-completeness",
-		"bin/verify-release-version"
+		"bin/verify-release-version",
+		"bin/verify-zip-composition"
 	],
 	"config": {
 		"optimize-autoloader": true,
