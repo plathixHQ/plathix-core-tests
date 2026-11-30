@@ -6,7 +6,8 @@ namespace Plathix\DevBin\Support;
 
 /**
  * Контекст плагина по корню репозитория: слаг — имя главного файла (единственный `*.php` в корне
- * с заголовком `Plugin Name:`). Единственный владелец этих различий Free и PRO для всех гейтов.
+ * с заголовком `Plugin Name:`); различия продукта — данные его профиля `bin/product-profile.json`
+ * (`keys_owner_file`; нет профиля или ключа — владельца ключей нет). Пакет не содержит знаний о конкретных продуктах.
  */
 final class PluginContext
 {
@@ -26,14 +27,10 @@ final class PluginContext
 		foreach ($files === false ? [] : $files as $file) {
 			$head = (string) @file_get_contents($file, false, null, 0, 8192);
 			if (preg_match('/^\s*\*\s*Plugin Name:/m', $head) === 1) {
-				$slug = basename($file, '.php');
-				// Free держит единственного владельца ключей кэша; у PRO его нет, второй не создаётся.
-				$isFree = $slug === 'plathix';
-				return new self(
-					rtrim($root, '/'),
-					$slug,
-					$isFree ? 'src/Infrastructure/Keys.php' : ''
-				);
+				$slug    = basename($file, '.php');
+				$profile = json_decode((string) @file_get_contents(rtrim($root, '/') . '/bin/product-profile.json'), true);
+				$owner   = is_array($profile) && is_string($profile['keys_owner_file'] ?? null) ? $profile['keys_owner_file'] : '';
+				return new self(rtrim($root, '/'), $slug, $owner);
 			}
 		}
 		throw new \RuntimeException('не найден главный файл плагина (нет *.php с заголовком "Plugin Name:") в ' . $root);
