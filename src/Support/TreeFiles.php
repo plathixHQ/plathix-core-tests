@@ -54,4 +54,20 @@ final class TreeFiles
 			}
 		}
 	}
+
+	/** Удаляет каталог со всем содержимым; ссылки удаляются как ссылки, по ним не ходят. Нет каталога — ничего не делает. */
+	public static function remove(string $dir): void
+	{
+		if (! is_dir($dir) || is_link($dir)) {
+			return;
+		}
+		foreach (scandir($dir) ?: [] as $item) {
+			if ($item === '.' || $item === '..') {
+				continue;
+			}
+			$path = $dir . '/' . $item;
+			is_dir($path) && ! is_link($path) ? self::remove($path) : unlink($path);
+		}
+		rmdir($dir);
+	}
 }

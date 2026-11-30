@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plathix\DevBin\WpCliCommands;
 
 use Plathix\DevBin\Support\Process;
+use Plathix\DevBin\Support\TreeFiles;
 
 /**
  * Каждая подкоманда WP-CLI из `src/Modules/Cli` PRO переживает конвейер вырезания комментариев, через который идёт
@@ -47,7 +48,7 @@ final class ZipParity
 			$zip->close();
 			return $this->resolver->resolve($extract . '/plathix-pro/src/Modules/Cli')['lines'];
 		} finally {
-			$this->removeTree($extract);
+			TreeFiles::remove($extract);
 		}
 	}
 
@@ -80,17 +81,5 @@ final class ZipParity
 			throw new \RuntimeException('якорь мутации не найден в ' . $file);
 		}
 		file_put_contents($file, $new);
-	}
-
-	private function removeTree(string $dir): void
-	{
-		foreach (scandir($dir) ?: [] as $item) {
-			if ($item === '.' || $item === '..') {
-				continue;
-			}
-			$path = $dir . '/' . $item;
-			is_dir($path) && ! is_link($path) ? $this->removeTree($path) : unlink($path);
-		}
-		rmdir($dir);
 	}
 }

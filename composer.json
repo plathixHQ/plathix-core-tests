@@ -38,7 +38,8 @@
 		"bin/bump-version",
 		"bin/check-test-isolation",
 		"bin/find-orphan-vendor-files",
-		"bin/check-i18n-completeness"
+		"bin/check-i18n-completeness",
+		"bin/build-i18n"
 	],
 	"config": {
 		"optimize-autoloader": true,

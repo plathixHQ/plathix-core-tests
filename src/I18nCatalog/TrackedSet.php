@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plathix\DevBin\I18nCatalog;
 
 use Plathix\DevBin\Support\Process;
+use Plathix\DevBin\Support\TreeFiles;
 
 /**
  * Структурный инвариант слоя переводов: в git под `languages/` лежит один вид файлов — написанный человеком
@@ -102,19 +103,7 @@ final class TrackedSet
 			file_put_contents($repo . '/.gitignore', $gitignore);
 			return Process::run([ 'git', '-C', $repo, 'check-ignore', '-q', '--', $path ])['code'] === 0;
 		} finally {
-			$this->removeTree($repo);
+			TreeFiles::remove($repo);
 		}
-	}
-
-	private function removeTree(string $dir): void
-	{
-		foreach (scandir($dir) ?: [] as $item) {
-			if ($item === '.' || $item === '..') {
-				continue;
-			}
-			$path = $dir . '/' . $item;
-			is_dir($path) && ! is_link($path) ? $this->removeTree($path) : unlink($path);
-		}
-		rmdir($dir);
 	}
 }
