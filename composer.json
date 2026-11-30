@@ -40,7 +40,8 @@
 		"bin/check-i18n-completeness",
 		"bin/verify-release-version",
 		"bin/verify-zip-composition",
-		"bin/verify-zip-content"
+		"bin/verify-zip-content",
+		"bin/verify-zip-built-assets"
 	],
 	"config": {
 		"optimize-autoloader": true,
