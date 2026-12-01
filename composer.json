@@ -43,7 +43,8 @@
 		"bin/verify-zip-content",
 		"bin/verify-zip-built-assets",
 		"bin/verify-artifact-authenticity",
-		"bin/verify-scoper-autoload"
+		"bin/verify-scoper-autoload",
+		"bin/verify-no-cyrillic"
 	],
 	"config": {
 		"optimize-autoloader": true,
