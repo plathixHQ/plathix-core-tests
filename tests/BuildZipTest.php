@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plathix\DevBin\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Plathix\DevBin\Support\Process;
+
+/**
+ * Конвейер сборки ZIP по профилям продукта: шаги, имя и псевдоним, проверки из профиля, доставка. Репозиторий —
+ * настоящий git, `zip` и `unzip` — настоящие, вырезатель комментариев — настоящий.
+ */
+final class BuildZipTest extends TestCase
+{
+	private PluginTree $tree;
+
+	protected function setUp(): void
+	{
+		$this->tree = new PluginTree('plathix');
+		$this->tree->put('plathix.php', "<?php\n/**\n * Plugin Name: T\n * Version:           1.0.0\n */\n// internal note\n");
+		$this->tree->put('includes/bootstrap.php', "<?php\ndefine('PLATHIX_VERSION', '1.0.0');\n");
+		$this->tree->put('readme.txt', "=== T ===\nStable tag: 1.0.0\n");
+		$this->tree->put('src/A.php', "<?php\n// strip me\nfinal class A {}\n");
+		$this->tree->put('src/PhpstanRules/R.php', '<?php // dev only');
+		$this->tree->put('tests/ATest.php', '<?php // test');
+		$this->tree->put('docs/x.md', 'doc');
+		$this->tree->put('composer.json', '{}');
+		$this->profiles([ 'steps' => [ 'stage', 'strip-comments', 'purge-roles', 'stamp-version', 'normalize-permissions' ] ]);
+		Process::run([ 'git', '-C', $this->tree->root, 'init', '-q' ]);
+		Process::run([ 'git', '-C', $this->tree->root, 'add', 'plathix.php', 'includes', 'readme.txt', 'src', 'tests', 'docs', 'composer.json', 'uninstall.php' ]);
+		Process::run([ 'git', '-C', $this->tree->root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'init' ]);
+	}
+
+	protected function tearDown(): void
+	{
+		$this->tree->remove();
+	}
+
+	/** @param array<string,mixed> $build */
+	private function profiles(array $build): void
+	{
+		$this->tree->put('bin/build-profile.json', (string) json_encode($build + [
+			'top_dir'      => 'plathix',
+			'stage_prefix' => 'plx-buildzip-test',
+			'name'         => 'plathix-{build_version}{test_suffix}.zip',
+			'latest'       => 'builds/latest-{kind}.zip',
+			'excludes'     => [ '.git', 'tests', 'docs', 'bin', 'builds', 'vendor', '*.zip' ],
+			'verify'       => [],
+		]));
+		$this->tree->put('bin/zip-profile.json', (string) json_encode([ 'dev_only_dirs' => [ 'src/PhpstanRules' ], 'build_only_paths' => [ 'composer.json' ] ]));
+	}
+
+	/** @return array{0:int,1:string,2:string} */
+	private function build(string ...$args): array
+	{
+		return CoreBin::run('build-zip', array_values(array_merge([ $this->tree->root ], $args)));
+	}
+
+	/** @return array<string,string> */
+	private function entries(string $zipPath): array
+	{
+		$zip = new \ZipArchive();
+		$zip->open($zipPath);
+		$out = [];
+		for ($i = 0; $i < $zip->numFiles; $i++) {
+			$name = (string) $zip->getNameIndex($i);
+			if (! str_ends_with($name, '/')) {
+				$out[ $name ] = (string) $zip->getFromIndex($i);
+			}
+		}
+		$zip->close();
+		ksort($out);
+		return $out;
+	}
+
+	/** @return array<string,string> */
+	private function report(string $stdout): array
+	{
+		$r = [];
+		foreach (explode("\n", trim($stdout)) as $line) {
+			if (str_contains($line, '=')) {
+				[ $k, $v ] = explode('=', $line, 2);
+				$r[ $k ] = $v;
+			}
+		}
+		return $r;
+	}
+
+	public function testTestBuildProducesAVersionedZipWithoutDevAndBuildOnlyFiles(): void
+	{
+		$before = glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [];
+		[ $rc, $out, $err ] = $this->build();
+		self::assertSame(0, $rc, $err);
+		$r = $this->report($out);
+		self::assertMatchesRegularExpression('~/builds/plathix-1\.0\.0\.\d{14}-test\.zip$~', $r['OUT']);
+		self::assertSame($r['OUT'] !== '' ? hash_file('sha256', $r['OUT']) : '', $r['SHA256']);
+		self::assertSame(hash_file('sha256', $r['OUT']), hash_file('sha256', $r['LATEST']));
+		self::assertStringEndsWith('/builds/latest-test.zip', $r['LATEST']);
+		$entries = $this->entries($r['OUT']);
+		self::assertSame([ 'plathix/includes/bootstrap.php', 'plathix/plathix.php', 'plathix/readme.txt', 'plathix/src/A.php', 'plathix/uninstall.php' ], array_keys($entries));
+		self::assertSame("<?php\nfinal class A {}\n", $entries['plathix/src/A.php']);
+		self::assertStringContainsString("'PLATHIX_VERSION', '1.0.0'", $entries['plathix/includes/bootstrap.php']);
+		self::assertSame($before, glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [], 'stage удалён после успешной сборки');
+	}
+
+	public function testReleaseNameHasNoTestSuffix(): void
+	{
+		[ $rc, $out ] = $this->build('release');
+		self::assertSame(0, $rc);
+		$r = $this->report($out);
+		self::assertMatchesRegularExpression('~/builds/plathix-1\.0\.0\.\d{14}\.zip$~', $r['OUT']);
+		self::assertStringEndsWith('/builds/latest-release.zip', $r['LATEST']);
+	}
+
+	public function testAFailingGateStopsDeliveryAndKeepsTheStageForInspection(): void
+	{
+		mkdir($this->tree->root . '/vendor/bin', 0700, true);
+		file_put_contents($this->tree->root . '/vendor/bin/verify-fail', "#!/bin/sh\necho \"gate saw \$1\" >&2\nexit 1\n");
+		chmod($this->tree->root . '/vendor/bin/verify-fail', 0755);
+		$this->profiles([ 'steps' => [ 'stage' ], 'verify' => [ [ 'verify-fail', '{zip}' ] ] ]);
+		[ $rc, $out, $err ] = $this->build();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('the verification verify-fail failed', $err);
+		self::assertStringContainsString('gate saw', $err);
+		self::assertMatchesRegularExpression('~^STAGE=/tmp/plx-buildzip-test\.~m', $out);
+		self::assertSame([], glob($this->tree->root . '/builds/*.zip') ?: [], 'ничего не доставлено');
+		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+			TempTree::remove($left);
+		}
+	}
+
+	public function testAMissingGateCommandIsAFailureNotASkip(): void
+	{
+		$this->profiles([ 'steps' => [ 'stage' ], 'verify' => [ [ 'verify-nowhere', '{zip}' ] ] ]);
+		[ $rc, , $err ] = $this->build();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('is not installed', $err);
+		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+			TempTree::remove($left);
+		}
+	}
+
+	public function testUnknownStepAndAnEmptyStageStopTheBuild(): void
+	{
+		$this->profiles([ 'steps' => [ 'no-such-step' ] ]);
+		self::assertStringContainsString('неизвестный шаг сборки: no-such-step', $this->build()[2]);
+		$this->profiles([ 'steps' => [] ]);
+		[ $rc, , $err ] = $this->build();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('stage dir is missing or empty', $err);
+		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+			TempTree::remove($left);
+		}
+	}
+
+	public function testAnAliasThatIsADirectoryIsRefusedBeforeAnythingIsDelivered(): void
+	{
+		mkdir($this->tree->root . '/builds/latest-test.zip', 0700, true);
+		[ $rc, , $err ] = $this->build();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('is a directory — the alias cannot be published over it', $err);
+		self::assertSame([], glob($this->tree->root . '/builds/plathix-*.zip') ?: []);
+		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+			TempTree::remove($left);
+		}
+	}
+
+	public function testBadArgumentsAndMissingProfileAreRefused(): void
+	{
+		$codes   = [];
+		$codes[] = CoreBin::run('build-zip', [])[0];
+		$codes[] = CoreBin::run('build-zip', [ $this->tree->root, 'staging' ])[0];
+		unlink($this->tree->root . '/bin/build-profile.json');
+		$codes[] = $this->build()[0];
+		self::assertSame([ 2, 2, 1 ], $codes);
+	}
+}
