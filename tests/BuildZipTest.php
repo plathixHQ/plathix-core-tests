@@ -175,4 +175,47 @@ final class BuildZipTest extends TestCase
 		$codes[] = $this->build()[0];
 		self::assertSame([ 2, 2, 1 ], $codes);
 	}
+
+	/** Держит блокировку дерева на `$seconds`, записав в файл «держателя»; возвращает процесс. */
+	private function holdLock(int $seconds): mixed
+	{
+		$file = $this->tree->root . '/.build.lock';
+		$proc = proc_open([ 'flock', $file, 'sh', '-c', "echo '4242 test-holder' > '{$file}'; sleep {$seconds}" ], [ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', '/dev/null', 'w' ], 2 => [ 'file', '/dev/null', 'w' ] ], $pipes);
+		self::assertIsResource($proc);
+		usleep(400000);
+		return $proc;
+	}
+
+	public function testABuildWaitsForAnotherBuildOfTheSameTreeAndThenRuns(): void
+	{
+		$proc = $this->holdLock(2);
+		[ $rc, $out, $err ] = $this->build();
+		proc_close($proc);
+		self::assertSame(0, $rc, $err);
+		self::assertStringContainsString('a build is already running in this tree (4242 test-holder); waiting up to 900s...', $err);
+		self::assertStringContainsString('OUT=', $out);
+	}
+
+	public function testALockThatIsNotReleasedInTimeCancelsTheBuildWithoutAnArtifact(): void
+	{
+		$this->profiles([ 'steps' => [ 'stage' ], 'lock_timeout_sec' => 1 ]);
+		$proc = $this->holdLock(4);
+		[ $rc, , $err ] = $this->build();
+		proc_terminate($proc);
+		proc_close($proc);
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('was not released within 1s (held by 4242 test-holder) — build cancelled.', $err);
+		self::assertSame([], glob($this->tree->root . '/builds/*.zip') ?: []);
+	}
+
+	public function testWithoutFlockTheBuildIsRefusedFailClosed(): void
+	{
+		$nop = sys_get_temp_dir() . '/plx-noflock-' . bin2hex(random_bytes(4));
+		mkdir($nop);
+		symlink((string) trim((string) shell_exec('command -v node')), $nop . '/node');
+		[ $rc, , $err ] = CoreBin::run('build-zip', [ $this->tree->root ], [ 'PATH' => $nop ]);
+		TempTree::remove($nop);
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('flock not found — the build lock cannot be taken, build cancelled (fail-closed)', $err);
+	}
 }
