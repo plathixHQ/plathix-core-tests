@@ -70,4 +70,22 @@ final class TreeFiles
 		}
 		rmdir($dir);
 	}
+
+	/**
+	 * Все файлы каталога рекурсивно (в том числе скрытые), пути относительно него, по алфавиту.
+	 *
+	 * @return list<string>
+	 */
+	public static function listAll(string $dir): array
+	{
+		$base = rtrim($dir, '/');
+		$out  = [];
+		foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)) as $info) {
+			if ($info->isFile() || $info->isLink()) {
+				$out[] = substr($info->getPathname(), strlen($base) + 1);
+			}
+		}
+		sort($out, SORT_STRING);
+		return $out;
+	}
 }

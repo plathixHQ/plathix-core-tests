@@ -41,7 +41,8 @@
 		"bin/verify-release-version",
 		"bin/verify-zip-composition",
 		"bin/verify-zip-content",
-		"bin/verify-zip-built-assets"
+		"bin/verify-zip-built-assets",
+		"bin/verify-artifact-authenticity"
 	],
 	"config": {
 		"optimize-autoloader": true,
