@@ -37,7 +37,7 @@ final class PhpcsIgnoreScoperCommandTest extends TestCase
 	{
 		$dir = $this->tree->root . '/tools/vendor/bin';
 		@mkdir($dir, 0700, true);
-		file_put_contents($dir . '/php-scoper', "#!/bin/sh\nfor a in \"\$@\"; do case \"\$a\" in --working-dir=*) in=\"\${a#--working-dir=}\";; --output-dir=*) out=\"\${a#--output-dir=}\";; esac; done\nmkdir -p \"\$out\" && cp -a \"\$in/src\" \"\$out/src\" && cd \"\$out/src\" && {$edit}\n");
+		file_put_contents($dir . '/php-scoper', "#!/bin/sh\nfor a in \"\$@\"; do case \"\$a\" in --working-dir=*) in=\"\${a#--working-dir=}\";; --output-dir=*) out=\"\${a#--output-dir=}\";; --config=*) cfg=\"\${a#--config=}\";; esac; done\n(cd \"\$in\" && test -f \"\$cfg\") || { echo 'Could not find the configuration file' >&2; exit 1; }\nmkdir -p \"\$out\" && cp -a \"\$in/src\" \"\$out/src\" && cd \"\$out/src\" && {$edit}\n");
 		chmod($dir . '/php-scoper', 0755);
 	}
 
@@ -82,6 +82,20 @@ final class PhpcsIgnoreScoperCommandTest extends TestCase
 	{
 		$this->scoper("sed -i 's/new Foo()/new \\\\\\\\Prefix\\\\\\\\Foo()/' A.php");
 		[ $rc, $out, $err ] = $this->gate([ '--full' ]);
+		self::assertSame(0, $rc, $err);
+		self::assertStringContainsString('OK (--full)', $out);
+	}
+
+	public function testFullWorksWithARelativeRootLikeTheOneCiPasses(): void
+	{
+		$this->scoper("sed -i 's/new Foo()/new \\\\\\\\Prefix\\\\\\\\Foo()/' A.php");
+		$cwd = (string) getcwd();
+		chdir($this->tree->root);
+		try {
+			[ $rc, $out, $err ] = CommandRunner::run(new Command(), [ '.', '--full' ]);
+		} finally {
+			chdir($cwd);
+		}
 		self::assertSame(0, $rc, $err);
 		self::assertStringContainsString('OK (--full)', $out);
 	}

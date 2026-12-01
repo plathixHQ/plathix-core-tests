@@ -40,6 +40,8 @@ final class Reprint
 	 */
 	public static function scopedSrc(string $root, string $expected, string $work, bool $strip = true): string
 	{
+		// php-scoper читает --config относительно своей рабочей папки: путь должен быть абсолютным, даже если корень задан как `.`.
+		$root   = (string) realpath($root);
 		$bin    = $root . '/tools/vendor/bin/php-scoper';
 		$config = $root . '/scoper.inc.php';
 		if (! is_file($bin) || ! is_file($config) || ! is_dir($root . '/vendor/enshrined')) {
