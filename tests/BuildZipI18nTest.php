@@ -68,8 +68,7 @@ final class BuildZipI18nTest extends TestCase
 	/** @return list<string> */
 	private function names(string $out): array
 	{
-		$found = preg_match('/^OUT=(.+)$/m', $out, $m);
-		if ($found !== 1 || ! isset($m[1])) {
+		if (preg_match('/^OUT=(.+)$/m', $out, $m) !== 1) {
 			self::fail('в отчёте сборки нет OUT=');
 		}
 		$zip = new \ZipArchive();
