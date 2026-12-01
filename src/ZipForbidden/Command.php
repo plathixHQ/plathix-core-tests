@@ -17,6 +17,7 @@ use Plathix\DevBin\Support\TreeFiles;
  *   `skip_paths` — шаблоны оболочки (`*.mo`, `**\/vendor\/**`), которые не просматриваются (по умолчанию `*.mo`, `*.min.js`);
  *   `exclude_files` — точечные исключения по имени файла (известные ложные срабатывания);
  *   `skip_in_test` — шаблоны путей, пропускаемые только в test-сборке (например `BUILD_INFO`);
+ *   `skip_line_pattern` — строки, подходящие под шаблон, правилом не проверяются (точечное исключение вроде `# sweep:keep`);
  *   `only_paths` — если задан, правило применяется только к файлам по этим шаблонам (например `*.js`).
  * Пустой список правил, отсутствие артефакта или неверное выражение — отказ (код 2), а не «чисто». Печатаются все находки
  * (правило, файл, строка). Выход: 0 — чисто; 1 — находки; 2 — честно проверить нельзя.
@@ -55,6 +56,9 @@ final class Command implements Runnable
 					if ($rule['mode'] === 'code' && preg_match('~^\s*(<\?php\s+)?(//|\*)~', $line) === 1) {
 						continue;
 					}
+					if ($rule['keep'] !== null && preg_match($rule['keep'], $line) === 1) {
+						continue;
+					}
 					if (preg_match($rule['regex'], $line) === 1) {
 						$bad[] = "[{$rule['id']}] {$path}:" . ( $n + 1 ) . ": {$rule['hint']}";
 					}
@@ -68,7 +72,7 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * @return list<array{id:string,regex:string,hint:string,mode:string,skip:list<string>,exclude:list<string>,skip_in_test:list<string>,only:list<string>}>
+	 * @return list<array{keep:?string,id:string,regex:string,hint:string,mode:string,skip:list<string>,exclude:list<string>,skip_in_test:list<string>,only:list<string>}>
 	 * @throws \RuntimeException
 	 */
 	private function rules(string $file): array
@@ -90,7 +94,15 @@ final class Command implements Runnable
 			if (! in_array($mode, [ 'all', 'code' ], true)) {
 				throw new \RuntimeException('у правила №' . ( $i + 1 ) . ' неизвестный mode: ' . $mode);
 			}
+			$keep = null;
+			if (isset($rule['skip_line_pattern'])) {
+				$keep = '~' . str_replace('~', '\\~', (string) $rule['skip_line_pattern']) . '~u';
+				if (@preg_match($keep, '') === false) {
+					throw new \RuntimeException('неверное регулярное выражение skip_line_pattern у правила №' . ( $i + 1 ));
+				}
+			}
 			$out[] = [
+				'keep'         => $keep,
 				'id'           => (string) ( $rule['id'] ?? 'rule-' . ( $i + 1 ) ),
 				'regex'        => $regex,
 				'hint'         => (string) ( $rule['hint'] ?? $rule['pattern'] ),

@@ -131,4 +131,13 @@ final class ZipForbiddenCommandTest extends TestCase
 		self::assertStringNotContainsString('src/a.php', $err);
 		self::assertStringNotContainsString('t.html', $err);
 	}
+
+	public function testSkipLinePatternIgnoresOnlyTheMarkedLines(): void
+	{
+		$this->tree([ 'src/a.php' => "<?php\n\$a = 'PLX-OLD'; # sweep:keep\n\$b = 'PLX-NEW';\n" ]);
+		[ $rc, $err ] = $this->check($this->rules([ [ 'id' => 'marker', 'pattern' => 'PLX-[A-Z]+', 'skip_line_pattern' => '#\\s*sweep:keep\\s*$' ] ]));
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('src/a.php:3', $err);
+		self::assertStringNotContainsString('src/a.php:2', $err);
+	}
 }
