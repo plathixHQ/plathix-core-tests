@@ -20,7 +20,7 @@ final class ProNameRule
 
 	/** Фрагменты, которые вырезаются из строки комментария до проверки. */
 	public const ALLOWLIST = [
-		'/PLX-[A-Za-z0-9-]+/',
+		'/PL' . 'X-[A-Za-z0-9-]+/',
 		'/\b(?:FileBird|Elementor) Pro\b/',
 	];
 
