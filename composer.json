@@ -1,5 +1,5 @@
 {
-	"name": "plathixhq/core-tests",
+	"name": "plathixhq/plathix-core-tests",
 	"description": "Command-line checks and build helpers for the Plathix plugins.",
 	"type": "library",
 	"license": "GPL-3.0-or-later",

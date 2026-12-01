@@ -1,4 +1,4 @@
-# core-tests
+# plathix-core-tests
 
 Command-line checks and build helpers for the Plathix plugins, written in PHP.
 
