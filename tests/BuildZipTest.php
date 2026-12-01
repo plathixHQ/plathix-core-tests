@@ -242,4 +242,65 @@ final class BuildZipTest extends TestCase
 		self::assertTrue($oldGone, 'старый остаток удалён');
 		self::assertTrue($freshStays, 'свежий каталог (чужая идущая сборка) не тронут');
 	}
+
+	public function testGeneratedAssetsAreCopiedAndStrippedAndEmptyAssetsStopTheBuild(): void
+	{
+		mkdir($this->tree->root . '/assets/css', 0700, true);
+		mkdir($this->tree->root . '/assets/js', 0700, true);
+		file_put_contents($this->tree->root . '/assets/css/app.css', "/* internal note */\na { color: red; }\n");
+		file_put_contents($this->tree->root . '/assets/js/app.js.map', 'x');
+		file_put_contents($this->tree->root . '/assets/js/app.asset.php', "<?php\n// generated\nreturn array();\n");
+		$this->profiles([ 'steps' => [ 'stage', [ 'step' => 'generated-assets', 'strip_comments' => true ] ] ]);
+		[ $rc, $out, $err ] = $this->build();
+		self::assertSame(0, $rc, $err);
+		$r = $this->report($out);
+		$entries = $this->entries($r['OUT']);
+		self::assertSame("a { color: red; }\n", $entries['plathix/assets/css/app.css'], 'комментарии сгенерированных ассетов вырезаны');
+		self::assertSame("<?php\nreturn array();\n", $entries['plathix/assets/js/app.asset.php']);
+		TempTree::remove($this->tree->root . '/assets/js');
+		mkdir($this->tree->root . '/assets/js', 0700);
+		sleep(1);
+		[ $rc, , $err ] = $this->build();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('is missing or empty — run build-assets first.', $err);
+		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+			TempTree::remove($left);
+		}
+	}
+
+	public function testBuildsOfDifferentTreesRunAtTheSameTimeWithoutTouchingEachOthersStage(): void
+	{
+		$other = new PluginTree('plathix');
+		foreach ([ 'plathix.php', 'includes/bootstrap.php', 'readme.txt', 'src/A.php', 'composer.json', 'bin/build-profile.json', 'bin/zip-profile.json', 'bin/product-profile.json' ] as $rel) {
+			@mkdir(dirname($other->root . '/' . $rel), 0777, true);
+			copy($this->tree->root . '/' . $rel, $other->root . '/' . $rel);
+		}
+		file_put_contents($other->root . '/src/A.php', "<?php\nfinal class OtherTree {}\n");
+		Process::run([ 'git', '-C', $other->root, 'init', '-q' ]);
+		Process::run([ 'git', '-C', $other->root, 'add', 'plathix.php', 'includes', 'readme.txt', 'src', 'composer.json' ]);
+		Process::run([ 'git', '-C', $other->root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'x' ]);
+		$procs = [];
+		$logs  = [];
+		foreach ([ 'one' => $this->tree->root, 'two' => $other->root ] as $name => $root) {
+			$logs[ $name ]  = sys_get_temp_dir() . '/plx-par-' . bin2hex(random_bytes(3)) . '.out';
+			$procs[ $name ] = proc_open(
+				[ 'node', \Plathix\DevBin\Support\CoreBin::script('build-zip'), $root ],
+				[ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $logs[ $name ], 'w' ], 2 => [ 'file', '/dev/null', 'w' ] ],
+				$pipes
+			);
+		}
+		foreach ($procs as $proc) {
+			self::assertIsResource($proc);
+			self::assertSame(0, proc_close($proc));
+		}
+		$zips = [];
+		foreach ($logs as $name => $log) {
+			preg_match('/^OUT=(.+)$/m', (string) file_get_contents($log), $m);
+			$zips[ $name ] = $this->entries($m[1] ?? '');
+			unlink($log);
+		}
+		$other->remove();
+		self::assertStringContainsString('final class A', $zips['one']['plathix/src/A.php']);
+		self::assertStringContainsString('final class OtherTree', $zips['two']['plathix/src/A.php']);
+	}
 }

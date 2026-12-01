@@ -4,3 +4,8 @@ parameters:
 		- src
 		- bin
 		- tests
+	# Лексер JS Peast приходит из vendor продукта (тем же вырезателем, что чистит комментарии), а не из зависимостей этого пакета.
+	ignoreErrors:
+		-
+			identifier: class.notFound
+			path: src/TokenEquivalence/Filter.php
