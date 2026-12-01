@@ -218,4 +218,28 @@ final class BuildZipTest extends TestCase
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('flock not found — the build lock cannot be taken, build cancelled (fail-closed)', $err);
 	}
+
+	public function testReportCarriesTheHumanReadableSize(): void
+	{
+		[ , $out ] = $this->build();
+		self::assertStringNotContainsString('version bumped', $out, 'вывод шагов не попадает в отчёт');
+		self::assertMatchesRegularExpression('~^SIZE=\d+([.,]\d)?[KM]?$~m', $out);
+	}
+
+	public function testStaleStagesOlderThanADayAreRemovedAndFreshOnesKept(): void
+	{
+		$old   = sys_get_temp_dir() . '/plx-buildzip-test.stale' . bin2hex(random_bytes(3));
+		$fresh = sys_get_temp_dir() . '/plx-buildzip-test.fresh' . bin2hex(random_bytes(3));
+		mkdir($old);
+		mkdir($fresh);
+		touch($old, time() - 3 * 86400);
+		[ $rc ] = $this->build();
+		$oldGone    = ! is_dir($old);
+		$freshStays = is_dir($fresh);
+		TempTree::remove($old);
+		TempTree::remove($fresh);
+		self::assertSame(0, $rc);
+		self::assertTrue($oldGone, 'старый остаток удалён');
+		self::assertTrue($freshStays, 'свежий каталог (чужая идущая сборка) не тронут');
+	}
 }
