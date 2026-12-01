@@ -23,6 +23,11 @@
 		}
 	},
 	"bin": [
+		"bin/php81-lint",
+		"bin/check-canon-ownership",
+		"bin/check-css-flat-root",
+		"bin/check-js-ticket-leak",
+		"bin/check-route-marker",
 		"bin/check-internal-ref-seam",
 		"bin/check-keys",
 		"bin/check-php81-compat",
