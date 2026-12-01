@@ -20,7 +20,7 @@ PHP 8.1 or newer, `ext-mbstring`, Composer.
 | `bin/check-suppression-justification <repo> [range]` | Every new `phpcs:ignore` / `phpcs:disable` carries a reason. |
 | `bin/class-H1a <pro-root> <free-src>` | PRO does not consume a Free symbol that does not exist. |
 | `bin/check-option-write-orphans <repo>` | No option or transient is written without a reader. |
-| `bin/check-published-bin-comments --free-root=<Free> <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
+| `bin/check-published-bin-comments <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
 | `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
 | `bin/verify-release-version <repo> <zip\|stage-dir> X.Y.Z` | Checks the version in a built artifact is the clean `X.Y.Z` in the main-file header, the version constant and (for products with a WordPress.org readme) `Stable tag`; readme not above 10000 bytes. Constant and readme rules come from the product profile. Exit 1: mismatch; 2: cannot check (bad arguments, no profile, missing file). |
 | `bin/verify-zip-composition <repo> <zip>` | Checks a built ZIP against the product's `bin/zip-profile.json` and the repository's `composer.lock`: blocked paths and dev/build-only roles must be absent, required files and patterns present, every file must be allow-listed (exact files, allowed directories, runtime vendor by lock content), no zero-byte JS and (when required) some JS in `assets/js`. All findings are printed. Exit 1: findings; 2: cannot check (no profile or ZIP, bad regex). |

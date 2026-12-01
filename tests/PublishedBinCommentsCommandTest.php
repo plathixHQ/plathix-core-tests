@@ -49,7 +49,7 @@ final class PublishedBinCommentsCommandTest extends TestCase
 
 	public function testMissingArgumentsIsUsageErrorWithCodeTwo(): void
 	{
-		[ $rc, , $err ] = $this->execute([ '--free-root=' . ProductTrees::free() ]);
+		[ $rc, , $err ] = $this->execute([]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('Usage:', $err);
 	}
@@ -57,7 +57,7 @@ final class PublishedBinCommentsCommandTest extends TestCase
 	public function testCleanCommentsGiveCodeZero(): void
 	{
 		$this->writeClean();
-		[ $rc, $out ] = $this->execute([ '--free-root=' . ProductTrees::free(), $this->dir . '/pub.sh', $this->dir . '/bin' ]);
+		[ $rc, $out ] = $this->execute([ $this->dir . '/pub.sh', $this->dir . '/bin' ]);
 		self::assertSame(0, $rc);
 		self::assertSame('', $out);
 	}
@@ -67,7 +67,7 @@ final class PublishedBinCommentsCommandTest extends TestCase
 		file_put_contents($this->dir . '/bin/a.sh', "#!/usr/bin/env bash\n# used by the PRO build\nx=1 # plathix_pro_active\n# ProDataWiper\n# ПРО-версия\n");
 		file_put_contents($this->dir . '/bin/b.js', "/* block\n   mentions pro here\n*/\n");
 		file_put_contents($this->dir . '/bin/c.php', "<?php\n# hash says PRO\n");
-		[ $rc, $out ] = $this->execute([ '--free-root=' . ProductTrees::free(), $this->dir . '/pub.sh', $this->dir . '/bin' ]);
+		[ $rc, $out ] = $this->execute([ $this->dir . '/pub.sh', $this->dir . '/bin' ]);
 		self::assertSame(1, $rc);
 		self::assertSame(
 			"a.sh:2: # used by the PRO build\na.sh:3: # plathix_pro_active\na.sh:4: # ProDataWiper\na.sh:5: # ПРО-версия\nb.js:2: mentions pro here\nc.php:2: # hash says PRO\n",
@@ -79,7 +79,7 @@ final class PublishedBinCommentsCommandTest extends TestCase
 	{
 		$this->writeClean();
 		unlink($this->dir . '/bin/b.js');
-		[ $rc, , $err ] = $this->execute([ '--free-root=' . ProductTrees::free(), $this->dir . '/pub.sh', $this->dir . '/bin' ]);
+		[ $rc, , $err ] = $this->execute([ $this->dir . '/pub.sh', $this->dir . '/bin' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('b.js', $err);
 	}
@@ -87,16 +87,8 @@ final class PublishedBinCommentsCommandTest extends TestCase
 	public function testScriptWithoutWhitelistArrayIsCodeTwo(): void
 	{
 		file_put_contents($this->dir . '/pub.sh', "echo nothing\n");
-		[ $rc, , $err ] = $this->execute([ '--free-root=' . ProductTrees::free(), $this->dir . '/pub.sh', $this->dir . '/bin' ]);
+		[ $rc, , $err ] = $this->execute([ $this->dir . '/pub.sh', $this->dir . '/bin' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('BIN_WHITELIST', $err);
-	}
-
-	public function testRuleOwnerMissingIsCodeTwoNotClean(): void
-	{
-		$this->writeClean();
-		[ $rc, , $err ] = $this->execute([ '--free-root=' . $this->dir . '/no-free', $this->dir . '/pub.sh', $this->dir . '/bin' ]);
-		self::assertSame(2, $rc);
-		self::assertStringContainsString('владельца правила', $err);
 	}
 }
