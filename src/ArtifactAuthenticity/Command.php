@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Plathix\DevBin\ArtifactAuthenticity;
 
 use Plathix\DevBin\Runnable;
-use Plathix\DevBin\Support\CoreBin;
 use Plathix\DevBin\Support\PluginContext;
+use Plathix\DevBin\Support\Reprint;
 use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
@@ -52,8 +52,8 @@ final class Command implements Runnable
 				throw new \RuntimeException('в bin/product-profile.json нет version_constant или readme_stable_tag');
 			}
 			mkdir($work, 0700);
-			$expected = $this->expectedTree($root, $work);
-			$scoped   = ( $ctx->zip['scoper'] ?? false ) === true ? $this->scopedSrc($root, $expected, $work) : null;
+			$expected = Reprint::expectedTree($root, $work);
+			$scoped   = ( $ctx->zip['scoper'] ?? false ) === true ? Reprint::scopedSrc($root, $expected, $work) : null;
 			$bad      = $this->compare($root, $artifact, $expected, $scoped, $ctx, $version);
 		} catch (\RuntimeException $e) {
 			fwrite($err, 'verify-artifact-authenticity: ' . $e->getMessage() . "\n");
@@ -65,60 +65,6 @@ final class Command implements Runnable
 			fwrite($err, 'ARTIFACT AUTHENTICITY: ' . $line . "\n");
 		}
 		return $bad === [] ? 0 : 1;
-	}
-
-	/**
-	 * Эталон: файлы `git HEAD` с вырезанными комментариями.
-	 *
-	 * @throws \RuntimeException
-	 */
-	private function expectedTree(string $root, string $work): string
-	{
-		$tree = $work . '/expected';
-		mkdir($tree, 0700);
-		$archive = Process::run([ 'sh', '-c', 'git -C "$1" archive HEAD | tar -x -C "$2"', 'sh', $root, $tree ]);
-		if ($archive['code'] !== 0) {
-			throw new \RuntimeException('не удалось выгрузить git HEAD: ' . trim($archive['output']));
-		}
-		$strip = Process::run([ 'node', CoreBin::script('strip-comments', $root), $tree, '--autoload=' . $root . '/vendor/autoload.php' ]);
-		if ($strip['code'] !== 0) {
-			throw new \RuntimeException('вырезание комментариев эталона не удалось: ' . trim($strip['output']));
-		}
-		return $tree;
-	}
-
-	/**
-	 * `src/**.php` эталона, прогнанные через php-scoper и снова очищенные от комментариев.
-	 *
-	 * @throws \RuntimeException
-	 */
-	private function scopedSrc(string $root, string $expected, string $work): string
-	{
-		$bin    = $root . '/tools/vendor/bin/php-scoper';
-		$config = $root . '/scoper.inc.php';
-		if (! is_file($bin) || ! is_file($config) || ! is_dir($root . '/vendor/enshrined')) {
-			throw new \RuntimeException('для сверки src нужны tools/vendor/bin/php-scoper, scoper.inc.php и vendor/enshrined — сверка невозможна');
-		}
-		$in  = $work . '/scoper-in';
-		$out = $work . '/scoper-out';
-		mkdir($in . '/vendor', 0700, true);
-		$copy = Process::run([ 'cp', '-aL', $root . '/vendor/enshrined', $in . '/vendor/enshrined' ]);
-		if ($copy['code'] !== 0 || ! is_dir($expected . '/src')) {
-			throw new \RuntimeException('не удалось подготовить вход php-scoper');
-		}
-		$copySrc = Process::run([ 'cp', '-a', $expected . '/src', $in . '/src' ]);
-		if ($copySrc['code'] !== 0) {
-			throw new \RuntimeException('не удалось подготовить src для php-scoper');
-		}
-		$run = Process::run([ $bin, 'add-prefix', '--config=' . $config, '--working-dir=' . $in, '--output-dir=' . $out, '--force', '--quiet' ]);
-		if ($run['code'] !== 0) {
-			throw new \RuntimeException('повторный запуск php-scoper на git HEAD не удался — сверка src невозможна');
-		}
-		$strip = Process::run([ 'node', CoreBin::script('strip-comments', $root), $out . '/src', '--autoload=' . $root . '/vendor/autoload.php' ]);
-		if ($strip['code'] !== 0) {
-			throw new \RuntimeException('вырезание комментариев результата php-scoper не удалось');
-		}
-		return $out;
 	}
 
 	/**

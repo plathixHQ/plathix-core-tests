@@ -44,7 +44,8 @@
 		"bin/verify-zip-built-assets",
 		"bin/verify-artifact-authenticity",
 		"bin/verify-scoper-autoload",
-		"bin/verify-no-cyrillic"
+		"bin/verify-no-cyrillic",
+		"bin/verify-phpcs-ignore-scoper-safety"
 	],
 	"config": {
 		"optimize-autoloader": true,
