@@ -45,6 +45,7 @@
 		"bin/verify-artifact-authenticity",
 		"bin/verify-scoper-autoload",
 		"bin/verify-no-cyrillic",
+		"bin/verify-zip-forbidden",
 		"bin/verify-token-equivalence",
 		"bin/verify-phpcs-ignore-scoper-safety"
 	],
