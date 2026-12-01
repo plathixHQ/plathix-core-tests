@@ -42,7 +42,8 @@
 		"bin/verify-zip-composition",
 		"bin/verify-zip-content",
 		"bin/verify-zip-built-assets",
-		"bin/verify-artifact-authenticity"
+		"bin/verify-artifact-authenticity",
+		"bin/verify-scoper-autoload"
 	],
 	"config": {
 		"optimize-autoloader": true,
