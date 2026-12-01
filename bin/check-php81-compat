@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php
+/**
+ * Plathix core-tests check.
+ *
+ * Usage: check-php81-compat
+ *
+ * @package Plathix\DevBin
+ */
+
+declare(strict_types=1);
+
+$autoload = array(
+	dirname( __DIR__ ) . '/vendor/autoload.php',
+	dirname( __DIR__, 3 ) . '/autoload.php',
+);
+foreach ( $autoload as $file ) {
+	if ( is_file( $file ) ) {
+		require $file;
+		break;
+	}
+}
+
+$arguments = array_slice( $argv, 1 );
+exit( ( new \Plathix\DevBin\Php81\Command() )->run( array_values( $arguments ), STDOUT, STDERR ) );

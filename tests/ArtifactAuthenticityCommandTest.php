@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plathix\DevBin\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Plathix\DevBin\ArtifactAuthenticity\Command;
+use Plathix\DevBin\Support\Process;
+
+/**
+ * Подлинность артефакта: каждый файл сверяется с `git HEAD` после вырезания комментариев, допускается только версия,
+ * проставленная при сборке; сгенерированное — по списку; `src` — через php-scoper (здесь подставной). Репозиторий и
+ * артефакт — настоящие, вырезатель — настоящий (core-bin).
+ */
+final class ArtifactAuthenticityCommandTest extends TestCase
+{
+	private PluginTree $tree;
+
+	private string $dir;
+
+	private string $artifact;
+
+	protected function setUp(): void
+	{
+		$this->tree     = new PluginTree('plathix');
+		$this->dir      = sys_get_temp_dir() . '/plx-auth-' . bin2hex(random_bytes(4));
+		$this->artifact = $this->dir . '/artifact';
+		mkdir($this->artifact, 0700, true);
+		$this->zip([]);
+		$this->tree->put('plathix.php', "<?php\n/**\n * Plugin Name: T\n * Version:           1.0.0\n */\n// internal note\nrequire __DIR__ . '/includes/bootstrap.php';\n");
+		$this->tree->put('includes/bootstrap.php', "<?php\ndefine('PLATHIX_VERSION', '1.0.0'); // note\n");
+		$this->tree->put('readme.txt', "=== T ===\nStable tag: 1.0.0\n");
+		$this->tree->put('src/A.php', "<?php\nnamespace Plathix;\n// comment to strip\nfinal class A {}\n");
+		$this->tree->put('composer.lock', (string) json_encode([ 'packages' => [ [ 'name' => 'acme/lib' ] ] ]));
+		Process::run([ 'git', '-C', $this->tree->root, 'init', '-q' ]);
+		Process::run([ 'git', '-C', $this->tree->root, 'add', 'plathix.php', 'includes', 'readme.txt', 'src', 'uninstall.php', 'composer.lock' ]);
+		Process::run([ 'git', '-C', $this->tree->root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'init' ]);
+	}
+
+	protected function tearDown(): void
+	{
+		$this->tree->remove();
+		TempTree::remove($this->dir);
+	}
+
+	/** @param array<string,mixed> $override */
+	private function zip(array $override): void
+	{
+		$this->tree->put('bin/zip-profile.json', (string) json_encode($override + [ 'generated_paths' => [ 'assets', 'BUILD_INFO' ] ]));
+	}
+
+	/** Артефакт так, как его делает сборка: файлы HEAD, очищенные от комментариев, с проставленной версией. */
+	private function build(string $version = '2.3.4'): void
+	{
+		TempTree::remove($this->artifact);
+		mkdir($this->artifact, 0700, true);
+		Process::run([ 'sh', '-c', 'git -C "$1" archive HEAD | tar -x -C "$2"', 'sh', $this->tree->root, $this->artifact ]);
+		CoreBin::run('strip-comments', [ $this->artifact ]);
+		$this->edit('plathix.php', fn (string $t): string => (string) preg_replace('/^( \* Version:[ \t]*).*$/m', '${1}' . $version, $t));
+		$this->edit('includes/bootstrap.php', fn (string $t): string => str_replace("'1.0.0'", "'{$version}'", $t));
+		$this->edit('readme.txt', fn (string $t): string => (string) preg_replace('/^(Stable tag:[ \t]*).*$/m', '${1}' . $version, $t));
+		foreach ([ 'composer.lock' ] as $drop) {
+			@unlink($this->artifact . '/' . $drop);
+		}
+	}
+
+	private function edit(string $rel, callable $fn): void
+	{
+		file_put_contents($this->artifact . '/' . $rel, $fn((string) file_get_contents($this->artifact . '/' . $rel)));
+	}
+
+	/** @return array{0:int,1:string} */
+	private function check(string $version = '2.3.4'): array
+	{
+		[ $rc, , $err ] = CommandRunner::run(new Command(), [ $this->tree->root, $this->artifact, '--version=' . $version ]);
+		return [ $rc, $err ];
+	}
+
+	public function testAnArtifactBuiltFromHeadWithTheStampedVersionIsAuthentic(): void
+	{
+		$this->build();
+		self::assertSame([ 0, '' ], $this->check());
+	}
+
+	public function testTamperedTrackedFileIsFoundByName(): void
+	{
+		$this->build();
+		$this->edit('src/A.php', fn (string $t): string => $t . "// injected\nfunction evil() {}\n");
+		[ $rc, $err ] = $this->check();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString("the content of 'src/A.php' in the artifact does not match", $err);
+	}
+
+	public function testWrongOrMissingVersionStampIsNotACoveredTransformation(): void
+	{
+		$this->build('9.9.9');
+		self::assertSame(1, $this->check('2.3.4')[0], 'версия в артефакте не та, что объявлена');
+		self::assertSame(0, $this->check('9.9.9')[0]);
+	}
+
+	public function testCommentsThatWereNotStrippedAreADifference(): void
+	{
+		$this->build();
+		file_put_contents($this->artifact . '/src/A.php', (string) shell_exec('git -C ' . escapeshellarg($this->tree->root) . ' show HEAD:src/A.php'));
+		self::assertSame(1, $this->check()[0]);
+	}
+
+	public function testUntrackedFileIsAProvenanceFailureUnlessGenerated(): void
+	{
+		$this->build();
+		mkdir($this->artifact . '/assets/js', 0700, true);
+		file_put_contents($this->artifact . '/assets/js/app.js', 'built');
+		file_put_contents($this->artifact . '/BUILD_INFO', 'x');
+		mkdir($this->artifact . '/vendor/acme/lib', 0700, true);
+		file_put_contents($this->artifact . '/vendor/acme/lib/L.php', '<?php');
+		file_put_contents($this->artifact . '/vendor/autoload.php', '<?php');
+		self::assertSame(0, $this->check()[0], 'сгенерированное разрешено списком и lock-ом');
+		file_put_contents($this->artifact . '/stray.php', '<?php');
+		mkdir($this->artifact . '/vendor/stray/dev', 0700, true);
+		file_put_contents($this->artifact . '/vendor/stray/dev/T.php', '<?php');
+		[ $rc, $err ] = $this->check();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString("path 'stray.php' is not tracked in git", $err);
+		self::assertStringContainsString("path 'vendor/stray/dev/T.php' is not tracked", $err);
+	}
+
+	public function testTrailingNewlinesAreNotCompared(): void
+	{
+		$this->build();
+		file_put_contents($this->artifact . '/src/A.php', (string) file_get_contents($this->artifact . '/src/A.php') . "\n\n");
+		self::assertSame(0, $this->check()[0]);
+	}
+
+	public function testSrcIsComparedWithTheScoperReprintWhenEnabled(): void
+	{
+		$shim = $this->tree->root . '/tools/vendor/bin';
+		mkdir($shim, 0700, true);
+		file_put_contents($shim . '/php-scoper', "#!/bin/sh\nfor a in \"\$@\"; do case \"\$a\" in --working-dir=*) in=\"\${a#--working-dir=}\";; --output-dir=*) out=\"\${a#--output-dir=}\";; esac; done\nmkdir -p \"\$out\" && cp -a \"\$in/src\" \"\$out/src\" && sed -i 's/^namespace Plathix;/namespace Prefix\\\\Plathix;/' \"\$out/src/A.php\"\n");
+		chmod($shim . '/php-scoper', 0755);
+		file_put_contents($this->tree->root . '/scoper.inc.php', '<?php return [];');
+		mkdir($this->tree->root . '/vendor/enshrined', 0700, true);
+		file_put_contents($this->tree->root . '/vendor/enshrined/x.php', '<?php');
+		$this->zip([ 'scoper' => true ]);
+		$this->build();
+		self::assertSame(1, $this->check()[0], 'артефакт не прогнан через scoper — расхождение с репринтом');
+		$this->edit('src/A.php', fn (string $t): string => str_replace('namespace Plathix;', 'namespace Prefix\\Plathix;', $t));
+		self::assertSame([ 0, '' ], $this->check());
+	}
+
+	public function testScoperEnabledButMissingMakesTheCheckImpossible(): void
+	{
+		$this->zip([ 'scoper' => true ]);
+		$this->build();
+		self::assertSame(2, $this->check()[0]);
+	}
+
+	public function testBadArgumentsMissingArtifactAndProfileAreRefused(): void
+	{
+		$codes   = [];
+		$codes[] = CommandRunner::run(new Command(), explode(',', 'only-one'))[0];
+		$codes[] = CommandRunner::run(new Command(), [ $this->tree->root, $this->dir . '/nope', '--version=1.0.0' ])[0];
+		$codes[] = CommandRunner::run(new Command(), [ $this->tree->root, $this->artifact, '--version=1.0' ])[0];
+		unlink($this->tree->root . '/bin/product-profile.json');
+		$codes[] = CommandRunner::run(new Command(), [ $this->tree->root, $this->artifact, '--version=1.0.0' ])[0];
+		self::assertSame([ 2, 2, 2, 2 ], $codes);
+	}
+}

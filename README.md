@@ -1,0 +1,55 @@
+# plathix-core-tests
+
+Command-line checks and build helpers for the Plathix plugins, written in PHP.
+
+## Requirements
+
+PHP 8.1 or newer, `ext-mbstring`, Composer.
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `bin/check-internal-ref-seam <path>...` | Reports comment lines that would be left ragged once their internal reference tag is removed. Exit 0: none, 1: at least one, 2: usage error. |
+| `bin/check-keys <repo>` | `plathix_*` transient and cache keys are not written as literals in calls or assigned outside the keys owner. |
+| `bin/check-php81-compat <repo> [file...]` | No PHP 8.2-only constructs (readonly classes, DNF types, standalone null/true/false types). |
+| `bin/check-safehtml-echo-gate <repo>` | No direct echo of `wp_kses()` results and no `: string` function returning one. |
+| `bin/check-i18n-duplicate-translator-comments (--repo=<repo> \| <dir>...)` | One msgid does not carry two different translator comments. |
+| `bin/check-no-new-test-mask-guards <repo>` | No new `function_exists()` / `class_exists()` guards in tests outside the allow-list and baseline. |
+| `bin/find-managed-place-exit --free-root=<Free> <repo>` | A managed place path never leaves its owner. |
+| `bin/check-suppression-justification <repo> [range]` | Every new `phpcs:ignore` / `phpcs:disable` carries a reason. |
+| `bin/class-H1a <pro-root> <free-src>` | PRO does not consume a Free symbol that does not exist. |
+| `bin/check-option-write-orphans <repo>` | No option or transient is written without a reader. |
+| `bin/check-published-bin-comments <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
+| `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
+| `bin/verify-release-version <repo> <zip\|stage-dir> X.Y.Z` | Checks the version in a built artifact is the clean `X.Y.Z` in the main-file header, the version constant and (for products with a WordPress.org readme) `Stable tag`; readme not above 10000 bytes. Constant and readme rules come from the product profile. Exit 1: mismatch; 2: cannot check (bad arguments, no profile, missing file). |
+| `bin/verify-zip-composition <repo> <zip>` | Checks a built ZIP against the product's `bin/zip-profile.json` and the repository's `composer.lock`: blocked paths and dev/build-only roles must be absent, required files and patterns present, every file must be allow-listed (exact files, allowed directories, runtime vendor by lock content), no zero-byte JS and (when required) some JS in `assets/js`. All findings are printed. Exit 1: findings; 2: cannot check (no profile or ZIP, bad regex). |
+| `bin/verify-zip-content <zip\|stage-dir>` | Sweeps the text files of a built artifact (not vendor, `.mo`, `.min.js`, `.map`, binaries) for AI-tooling names and internal IPv4 addresses (10/8, 172.16/12, 192.168/16, 127/8). Public addresses and `localhost` are not looked for. Exit 1: findings (`file:line`); 2: artifact cannot be opened. |
+| `bin/verify-zip-forbidden <zip\|stage-dir> <rules.json> [--kind=test\|release]` | Sweeps a built artifact against a list of forbidden patterns given as data (`id`, PCRE `pattern`, `hint`, `mode` all/code, `skip_paths`, `exclude_files`, `skip_in_test`, `only_paths`, `skip_line_pattern`). The rules live with the caller, not here. Exit 1: findings (`[id] file:line: hint`); 2: no rules, bad regex or no artifact. |
+| `bin/verify-zip-built-assets <repo> <zip>` | Checks that what the repository tree defines is in the built ZIP, by `bin/zip-profile.json` flags: every webpack entry (read by node from `webpack.config.js`; unreadable or entry-less config is a refusal) as `assets/js/<entry>.js` or `assets/css/<entry>.css`; every `resources/css/*` file as `assets/css/<file>`; every `static/img/**` file. Exit 1: something missing; 2: cannot check. |
+| `bin/verify-artifact-authenticity <repo> <artifact-dir> --version=X.Y.Z` | Compares every file of a built tree with the reference from `git HEAD` (comments stripped by `core-bin`), not with the tree itself. Allowed differences: the stamped version (header, version constant, `Stable tag` per the product profile); with `scoper` in `bin/zip-profile.json`, `src/**.php` are compared with the HEAD blob re-run through php-scoper. An untracked file must be in `generated_paths` or be runtime vendor from `composer.lock`. Trailing newlines are not compared. All differences are printed. Exit 1: differences; 2: cannot check (profile, git, stripper, scoper). |
+| `bin/verify-scoper-autoload <stage-dir> [--allow=NAME]...` | Every `function_exists('name')` in `vendor/scoper-autoload.php` must be an allowed alias (default `sysexit`): a global alias that matches a WordPress core function would replace it at runtime. No such file: nothing to check. Exit 1: leaked names; 2: bad arguments. |
+| `bin/verify-no-cyrillic <dir> [--exempt=PATH]...` | No text file of the directory (the staged `bin/` of the public snapshot) may contain Cyrillic; named exemptions (`--exempt`) skip a path. Binary and non-UTF-8 files are not scanned. Exit 1: findings with file and line; 2: no directory. |
+| `bin/verify-phpcs-ignore-scoper-safety <repo> --fast [files...] \| --full` | A `phpcs:ignore` is tied to its line, and php-scoper's AST reprint loses or moves a trailing one. `--fast`: no `// phpcs:ignore` at the end of a code line in `src/` (a separate line before the statement and `<?php // phpcs:ignore` are fine). `--full`: every `phpcs:ignore` of `src/` survives a real php-scoper reprint of `git HEAD` (comments not stripped) with the same count and bound to the same code. Not applicable without `scoper.inc.php`. Exit 1: findings; 2: cannot check (no php-scoper, vendor/enshrined, git). |
+| `bin/verify-token-equivalence <repo>` | Proof that comment stripping does not change the code: every `src/**.php` and `resources/css/**.css` goes through the `core-bin` stripper; the significant PHP tokens, the HTML without comments, the JS-zone tokens (when the product's Peast lexer is available) and the CSS text must stay the same. The stripper is injectable in tests, which prove the check sees spoiled code. Exit 1: differences; 2: cannot judge. |
+| `bin/check-test-isolation <repo> [tests-dir]` | Runs every `*Test.php` through phpunit on its own, each with a private temp dir. Catches tests that pass only in the full run and tests that leave files in their temp dir. Exit 0: clean, 1: a file fails alone (run stops) or leaves residue, 2: cannot run (no phpunit, no tests dir). |
+| `bin/find-orphan-vendor-files <stage> <classmap.php> <psr4.php> <installed.json> <pkg>...` | Lists `.php` files inside prod vendor packages that no composer autoload mode reaches (one `vendor/<pkg>/<path>` per line; empty = all covered). Findings do not change the exit code; exit 2: input files missing or unreadable. |
+| `bin/check-i18n-completeness [--report-stale-baseline\|--list-new] <po> <baseline>` | Fails on translated-catalog debt not listed in the baseline: untranslated entries, partly filled plural forms, and "glued" translations (two variants in one string). `--report-stale-baseline` lists baseline lines already translated; `--list-new` prints new debt and exits 0. Pure PHP, no gettext tools. Exit 2: no file, bad arguments, plurals without `nplurals`. |
+
+Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly run.
+
+## Development
+
+```bash
+composer install
+composer test        # phpunit, fast suite (runs against ../Free and ../Pro)
+composer test:heavy  # two real PRO archive builds
+composer test:full   # both
+composer stan   # phpstan, level 8
+```
+
+Every `*Test.php` under `tests/` is picked up automatically. Skipped, risky and warning tests fail the run.
+
+## License
+
+GPL-3.0-or-later. See `LICENSE`.

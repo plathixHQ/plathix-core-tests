@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plathix\DevBin\Tests;
+
+/** Временное дерево плагина для тестов гейтов: главный файл с заголовком и нужные файлы. */
+final class PluginTree
+{
+	public readonly string $root;
+
+	public function __construct(string $slug = 'plathix')
+	{
+		$this->root = sys_get_temp_dir() . '/plx-tree-' . bin2hex(random_bytes(6));
+		mkdir($this->root . '/src', 0777, true);
+		mkdir($this->root . '/tests', 0777, true);
+		file_put_contents($this->root . '/' . $slug . '.php', "<?php\n/*\n * Plugin Name: Test\n */\n");
+		file_put_contents($this->root . '/uninstall.php', "<?php\n");
+		mkdir($this->root . '/bin', 0777, true);
+		file_put_contents($this->root . '/bin/product-profile.json', (string) json_encode([
+			'keys_owner_file'   => $slug === 'plathix' ? 'src/Infrastructure/Keys.php' : '',
+			'version_constant'  => $slug === 'plathix' ? 'PLATHIX_VERSION' : 'PLATHIX_PRO_VERSION',
+			'readme_stable_tag' => $slug === 'plathix',
+		]));
+	}
+
+	public function put(string $rel, string $content): void
+	{
+		$path = $this->root . '/' . $rel;
+		if (! is_dir(dirname($path))) {
+			mkdir(dirname($path), 0777, true);
+		}
+		file_put_contents($path, $content);
+	}
+
+	public function remove(): void
+	{
+		TempTree::remove($this->root);
+	}
+}
