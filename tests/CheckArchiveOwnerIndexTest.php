@@ -18,10 +18,10 @@ final class CheckArchiveOwnerIndexTest extends TestCase
 	{
 		$this->dir = sys_get_temp_dir() . '/plx-archidx-' . bin2hex(random_bytes(4));
 		mkdir($this->dir . '/stub', 0700, true);
-		$this->put('one/spec/_done/P1/report.md', "Owned by source issue #12 (live)\nOwned by issue acme/tools#7 (live, open)\n");
+		$this->put('one/spec/_done/P1/report.md', "Owned by source ticket #12 (live)\nOwned by ticket acme/tools#7 (live, open)\n");
 		$this->put('one/spec/_done/P2/notes.md', "Owned by #12 (live)\nOwned by #13 (dead)\nOwned by #77 (lively)\n");
 		$this->put('one/spec/_done/.hidden/x.md', "Owned by #99 (live)\n");
-		$this->put('two/spec/_done/P3/a.md', "Owned by new issue #5 (live)\n");
+		$this->put('two/spec/_done/P3/a.md', "Owned by new ticket #5 (live)\n");
 		file_put_contents($this->dir . '/stub/gh', "#!/bin/sh\n[ \"\$1\" = --version ] && exit 0\n[ \"\$GH_FAIL\" = 1 ] && { echo '{}'; exit 1; }\ncase \"\$4\" in *acme*) echo \"\$GH_ACME\";; *) echo \"\$GH_MAIN\";; esac\n");
 		chmod($this->dir . '/stub/gh', 0755);
 	}
