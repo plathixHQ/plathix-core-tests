@@ -155,4 +155,19 @@ final class TreeSweepCommandTest extends TestCase
 		self::assertSame(2, CommandRunner::run(new Command(), [ $this->tree, $this->base . '/rules.json', '--allowlist=' . $this->base . '/missing' ])[0], 'unreadable allowlist');
 		self::assertSame(2, CommandRunner::run(new Command(), [ $this->tree ])[0], 'usage');
 	}
+
+	public function testTheResultDoesNotDependOnTheCallersDirectory(): void
+	{
+		$this->put('tests/T.php', "SECRET-1\n");
+		$rules = [ 'classes' => [ [ 'message' => 'marker found', 'pattern' => 'SECRET-[0-9]', 'globs' => [ '!**/{root}/tests/**' ] ] ] ];
+		mkdir($this->base . '/sibling');
+		$cwd = (string) getcwd();
+		chdir($this->base . '/sibling');
+		try {
+			[ $rc, , $err ] = $this->sweep($rules);
+		} finally {
+			chdir($cwd);
+		}
+		self::assertSame(0, $rc, 'from a sibling directory the exclusion still holds: ' . $err);
+	}
 }
