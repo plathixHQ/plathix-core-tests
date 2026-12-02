@@ -55,7 +55,9 @@ final class Command implements Runnable
 		$failed = false;
 		foreach ($classes as $class) {
 			try {
-				$run = Process::runSplit($this->command($class, $dir));
+				// rg ищет из родителя дерева по имени корня: маски и пути вывода не зависят от каталога вызывающего (из соседнего
+				// каталога rg прикладывал бы маски к `../<корень>/…`, и `**` их не покрывал — исключение молча переставало работать).
+				$run = Process::runSplit($this->command($class, basename($dir)), dirname($dir));
 			} catch (\RuntimeException $e) {
 				fwrite($err, "check-tree-sweep: {$class['message']}: rg не запустился — " . $e->getMessage() . "\n");
 				return 2;
@@ -69,7 +71,7 @@ final class Command implements Runnable
 			}
 			$hits = array_values(array_filter(explode("\n", $run['stdout']), static fn (string $l): bool => $l !== ''));
 			if ($class['opt_out']) {
-				$hits = $this->withoutAllowed($hits, $dir . '/', $allow);
+				$hits = $this->withoutAllowed($hits, basename($dir) . '/', $allow);
 			}
 			if ($hits === []) {
 				continue;
