@@ -199,4 +199,14 @@ final class PublishSnapshotTest extends TestCase
 		self::assertStringContainsString('не установлена', $err);
 		self::assertSame(2, CoreBin::run('publish-snapshot', [ 'check', $this->repo, $this->base . '/stage' ])[0], 'no sweep rules');
 	}
+
+	public function testProfileOptOutsForCommentlessFilesAreExactAndNeverStale(): void
+	{
+		self::assertSame(0, $this->stage($this->profile([ 'sweep_keep' => [ 'bin/data.json' => [ '{}' ] ] ]))[0]);
+		self::assertSame("src/A.php\t\$pattern = 'MARK';\nbin/data.json\t{}\n", (string) file_get_contents($this->base . '/allow'));
+		[ $rc, , $err ] = $this->stage($this->profile([ 'sweep_keep' => [ 'bin/data.json' => [ '{"gone": 1}' ] ] ]));
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('устарело', $err);
+		self::assertSame(1, $this->stage($this->profile([ 'sweep_keep' => [ 'bin/data.json' => '{}' ] ]))[0], 'a list of lines, not a string');
+	}
 }
