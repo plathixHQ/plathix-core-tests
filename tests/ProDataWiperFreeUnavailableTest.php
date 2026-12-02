@@ -6,6 +6,7 @@ namespace Plathix\DevBin\Tests;
 
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,6 +22,7 @@ final class ProDataWiperFreeUnavailableTest extends TestCase
 {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]
+	#[Group('product-trees')]
 	public function testWipeReturnsCleanlyWhenFreeModuleInterfaceIsUnresolvable(): void
 	{
 		$proSrc = ProductTrees::pro() . '/src';

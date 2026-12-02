@@ -284,7 +284,7 @@ final class BuildZipTest extends TestCase
 		foreach ([ 'one' => $this->tree->root, 'two' => $other->root ] as $name => $root) {
 			$logs[ $name ]  = sys_get_temp_dir() . '/plx-par-' . bin2hex(random_bytes(3)) . '.out';
 			$procs[ $name ] = proc_open(
-				[ 'node', \Plathix\DevBin\Support\CoreBin::script('build-zip'), $root ],
+				[ CoreBin::node(), \Plathix\DevBin\Support\CoreBin::script('build-zip'), $root ],
 				[ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $logs[ $name ], 'w' ], 2 => [ 'file', '/dev/null', 'w' ] ],
 				$pipes
 			);

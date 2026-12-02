@@ -32,7 +32,9 @@ final class ProductTrees
 		$fromEnv = getenv($env);
 		$path    = is_string($fromEnv) && $fromEnv !== '' ? $fromEnv : dirname(__DIR__, 2) . '/' . $sibling;
 		if (! is_dir($path)) {
-			throw new \RuntimeException('нет дерева продукта: ' . $path . ' (задай ' . $env . ')');
+			// Деревья продуктов приватные: в CI публичного репозитория их нет, и тест на настоящем продукте пропускается с причиной.
+			// Рядом с продуктами (локально, в CI продуктов) он выполняется.
+			\PHPUnit\Framework\Assert::markTestSkipped('нет дерева продукта: ' . $path . ' (задай ' . $env . ')');
 		}
 		return $path;
 	}
