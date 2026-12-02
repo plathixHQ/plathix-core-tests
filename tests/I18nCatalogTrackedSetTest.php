@@ -14,14 +14,15 @@ final class I18nCatalogTrackedSetTest extends TestCase
 	 */
 	public static function editions(): array
 	{
-		return [ 'Free' => [ ProductTrees::free() ], 'PRO' => [ ProductTrees::pro() ] ];
+		return [ 'Free' => [ 'free' ], 'PRO' => [ 'pro' ] ];
 	}
 
 	/**
 	 * @dataProvider editions
 	 */
-	public function testTrackedSetOfRealProductIsOnlyCanonicalCatalogs(string $root): void
+	public function testTrackedSetOfRealProductIsOnlyCanonicalCatalogs(string $edition): void
 	{
+		$root = ProductTrees::$edition();
 		self::assertSame([], ( new TrackedSet() )->check($root));
 	}
 

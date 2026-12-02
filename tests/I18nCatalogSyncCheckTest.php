@@ -14,14 +14,15 @@ final class I18nCatalogSyncCheckTest extends TestCase
 	 */
 	public static function editions(): array
 	{
-		return [ 'Free' => [ ProductTrees::free() ], 'PRO' => [ ProductTrees::pro() ] ];
+		return [ 'Free' => [ 'free' ], 'PRO' => [ 'pro' ] ];
 	}
 
 	/**
 	 * @dataProvider editions
 	 */
-	public function testCatalogOfRealProductMatchesGeneratorAndIsComplete(string $root): void
+	public function testCatalogOfRealProductMatchesGeneratorAndIsComplete(string $edition): void
 	{
+		$root = ProductTrees::$edition();
 		self::assertSame([], ( new SyncCheck() )->check($root));
 	}
 
