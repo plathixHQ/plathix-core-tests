@@ -56,7 +56,8 @@
 		"bin/verify-no-cyrillic",
 		"bin/verify-zip-forbidden",
 		"bin/verify-token-equivalence",
-		"bin/verify-phpcs-ignore-scoper-safety"
+		"bin/verify-phpcs-ignore-scoper-safety",
+		"bin/check-tree-sweep"
 	],
 	"config": {
 		"optimize-autoloader": true,
