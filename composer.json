@@ -25,6 +25,8 @@
 	"bin": [
 		"bin/php81-lint",
 		"bin/check-canon-ownership",
+		"bin/check-near-duplicates",
+		"bin/check-dispatcher-copies",
 		"bin/check-css-flat-root",
 		"bin/check-js-ticket-leak",
 		"bin/check-route-marker",
