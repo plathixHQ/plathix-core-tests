@@ -93,4 +93,21 @@ final class TokenEquivalenceCommandTest extends TestCase
 		self::assertSame(2, $this->check()[0]);
 		self::assertSame(2, CommandRunner::run(new Command(), [ $this->root . '/nope' ])[0]);
 	}
+
+	public function testTheProductsOwnInstalledCoreBinIsUsedBeforeTheDeveloperSibling(): void
+	{
+		$pkg = $this->root . '/node_modules/plathix-core-bin';
+		mkdir($pkg . '/bin', 0700, true);
+		file_put_contents($pkg . '/package.json', '{"name":"plathix-core-bin"}');
+		file_put_contents($pkg . '/bin/strip-comments.js', "process.stderr.write('product copy');\nprocess.exit(7);\n");
+		$saved = getenv('CORE_BIN');
+		putenv('CORE_BIN');
+		try {
+			[ $rc, , $err ] = $this->check();
+		} finally {
+			putenv($saved === false ? 'CORE_BIN' : 'CORE_BIN=' . $saved);
+		}
+		self::assertSame(2, $rc, $err);
+		self::assertStringContainsString('вырезатель комментариев не отработал', $err);
+	}
 }

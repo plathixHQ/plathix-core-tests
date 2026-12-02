@@ -57,11 +57,14 @@ final class Command implements Runnable
 				Process::run([ 'cp', '-a', $root . '/resources/css/.', $work . '/css/' ]);
 			}
 			foreach ([ $work . '/src', $work . '/css' ] as $dir) {
-				if ($this->strip($dir, $autoload) !== 0) {
+				if ($this->strip($root, $dir, $autoload) !== 0) {
 					fwrite($err, "verify-token-equivalence: вырезатель комментариев не отработал над {$dir}\n");
 					return 2;
 				}
 			}
+		} catch (\RuntimeException $e) {
+			fwrite($err, 'verify-token-equivalence: ' . $e->getMessage() . "\n");
+			return 2;
 		} finally {
 			// каталог нужен до сравнения ниже, поэтому удаляется в конце
 		}
@@ -90,12 +93,12 @@ final class Command implements Runnable
 		return 0;
 	}
 
-	private function strip(string $dir, string $autoload): int
+	private function strip(string $root, string $dir, string $autoload): int
 	{
 		if ($this->stripper !== null) {
 			return ( $this->stripper )($dir, $autoload);
 		}
-		return Process::run([ 'node', CoreBin::script('strip-comments'), $dir, '--autoload=' . $autoload ])['code'];
+		return Process::run([ 'node', CoreBin::script('strip-comments', $root), $dir, '--autoload=' . $autoload ])['code'];
 	}
 
 	private function firstDifference(string $before, string $after): string
