@@ -173,4 +173,30 @@ final class PublishSnapshotTest extends TestCase
 		self::assertSame("<a><!-- [internal] --></a>TICKET-14\n", $this->staged('src/f.xml'));
 		self::assertSame(1, CoreBin::run('publish-snapshot', [ 'stage', $this->repo, $this->base . '/stage2', '--profile=' . $this->profile(), '--strip-rules=' . $this->base . '/absent.json' ])[0], 'unreadable rules');
 	}
+
+	public function testTheCheckRunsTheCoreTestsGatesOverTheSnapshot(): void
+	{
+		self::assertSame(0, $this->stage()[0]);
+		$rules = $this->base . '/sweep.json';
+		file_put_contents($rules, (string) json_encode([ 'classes' => [ [ 'message' => 'marker found', 'pattern' => 'FORBIDDEN-[0-9]+', 'globs' => [ '!**/{root}/tests/**' ] ] ] ]));
+		$env   = [ 'PLX_GATES_PATH' => dirname(__DIR__) . '/bin' ];
+		$check = fn (): array => CoreBin::run('publish-snapshot', [ 'check', $this->repo, $this->base . '/stage', '--profile=' . $this->base . '/profile.json', '--sweep-rules=' . $rules, '--allowlist=' . $this->base . '/allow' ], $env);
+
+		[ $rc, $out, $err ] = $check();
+		self::assertSame(0, $rc, $err);
+		self::assertStringContainsString('CHECKED=', $out);
+
+		file_put_contents($this->base . '/stage/src/A.php', "<?php // FORBIDDEN-1\n");
+		file_put_contents($this->base . '/stage/stray.txt', "x\n");
+		[ $rc, , $err ] = $check();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('BLOCKED: marker found:', $err);
+		self::assertStringContainsString('не в объявленном составе: stray.txt', $err);
+		self::assertStringContainsString('красных: 2', $err, 'every gate runs');
+
+		[ $rc, , $err ] = CoreBin::run('publish-snapshot', [ 'check', $this->repo, $this->base . '/stage', '--profile=' . $this->base . '/profile.json', '--sweep-rules=' . $rules ], [ 'PLX_GATES_PATH' => $this->base . '/no-gates' ]);
+		self::assertSame(1, $rc, 'a gate that is not installed is not a pass');
+		self::assertStringContainsString('не установлена', $err);
+		self::assertSame(2, CoreBin::run('publish-snapshot', [ 'check', $this->repo, $this->base . '/stage' ])[0], 'no sweep rules');
+	}
 }
