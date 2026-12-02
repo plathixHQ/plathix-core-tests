@@ -116,6 +116,7 @@ final class ZipCompositionCommandTest extends TestCase
 		[ $rc, $err ] = $this->check($this->with([ '.env' => 'SECRET=1' ]));
 		self::assertSame(1, $rc);
 		self::assertStringContainsString("'plathix/.env' is not in the shipped ZIP's allow list (whitelist gate)", $err);
+		self::assertStringContainsString('add it to the build excludes (bin/build-profile.json)', $err, 'the refusal says where the file is classified');
 	}
 
 	public function testVendorIsAllowedByContentOfTheLockOnly(): void

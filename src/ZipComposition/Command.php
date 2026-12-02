@@ -68,7 +68,7 @@ final class Command implements Runnable
 				}
 			}
 			if (! $this->allowed($rel, $rules)) {
-				$bad[] = "ARTIFACT LEAK: '{$prefix}{$rel}' is not in the shipped ZIP's allow list (whitelist gate)";
+				$bad[] = "ARTIFACT LEAK: '{$prefix}{$rel}' is not in the shipped ZIP's allow list (whitelist gate) — a dev/build file: add it to the build excludes (bin/build-profile.json); a shipped file: add it to the allow list (bin/zip-profile.json)";
 			}
 		}
 		foreach ($rules['required_files'] as $file) {
