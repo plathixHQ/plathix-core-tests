@@ -36,6 +36,12 @@ jobs:
         with:
           repository: plathixHQ/plathix-core-bin
           path: core-bin
+      - name: php8.1 beside PHP 8.4 (the PHP 8.1 lint command runs it; the next step makes ${{ matrix.php }} the default)
+        if: matrix.php == '8.4'
+        uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
+        with:
+          php-version: '8.1'
+          coverage: none
       - uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
         with:
           php-version: ${{ matrix.php }}
@@ -46,11 +52,11 @@ jobs:
           node-version: '24'
       - name: ripgrep and GNU gettext (the tree sweep searches with rg; the translation build needs msgfmt)
         run: sudo apt-get install -y --no-install-recommends ripgrep gettext
-      - name: php8.1 beside PHP 8.4 (the PHP 8.1 lint command runs it)
-        if: matrix.php == '8.4'
-        run: sudo apt-get install -y --no-install-recommends php8.1-cli
+      - name: php8.1 is there and php is ${{ matrix.php }}
+        run: php8.1 -r 'echo PHP_VERSION, "\n";' && php -r 'echo PHP_VERSION, "\n";'
       - name: JS lexer for the comment-strip tests (the version the product uses)
         run: |
+          mkdir -p "$RUNNER_TEMP/peast"
           composer require --working-dir="$RUNNER_TEMP/peast" --no-interaction --no-progress mck89/peast:1.18.0
           echo "PEAST_AUTOLOAD=$RUNNER_TEMP/peast/vendor/autoload.php" >> "$GITHUB_ENV"
       - run: composer install --no-interaction --no-progress
