@@ -5,17 +5,20 @@
 #   php81-lint    — на задании PHP 8.1 (проверка «системный PHP — не 8.1» здесь бессмысленна); на PHP 8.4 они идут с php8.1-cli.
 name: CI
 
+# Тот же workflow вызывает core-bin (`workflow_call`): репозиторий, в котором идёт проверка, берётся своим коммитом,
+# соседний — с main. Одна копия шагов на оба репозитория.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,13 +31,17 @@ jobs:
       matrix:
         php: ['8.1', '8.4']
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: core-tests
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          repository: plathixHQ/plathix-core-tests
+          ref: ${{ github.repository == 'plathixHQ/plathix-core-tests' && github.sha || 'main' }}
           path: core-tests
       - name: core-bin (run by the infrastructure tests as an external program)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: plathixHQ/plathix-core-bin
+          ref: ${{ github.repository == 'plathixHQ/plathix-core-bin' && github.sha || 'main' }}
           path: core-bin
       - name: php8.1 beside PHP 8.4 (the PHP 8.1 lint command runs it; the next step makes ${{ matrix.php }} the default)
         if: matrix.php == '8.4'
