@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\I18nCatalog\SyncCheck;
 
@@ -20,6 +21,7 @@ final class I18nCatalogSyncCheckTest extends TestCase
 	/**
 	 * @dataProvider editions
 	 */
+	#[Group('product-trees')]
 	public function testCatalogOfRealProductMatchesGeneratorAndIsComplete(string $edition): void
 	{
 		$root = ProductTrees::$edition();

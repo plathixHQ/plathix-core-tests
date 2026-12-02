@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\WpCliCommands\Command as WpCliCommandListCommand;
 use Plathix\DevBin\WpCliCommands\Resolver;
@@ -78,6 +79,7 @@ final class WpCliCommandResolverTest extends TestCase
 		self::assertSame(2, $rc);
 	}
 
+	#[Group('product-trees')]
 	public function testRealProTreeRegistersCommands(): void
 	{
 		$lines = ( new Resolver() )->resolve(ProductTrees::pro() . '/src/Modules/Cli')['lines'];

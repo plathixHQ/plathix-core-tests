@@ -1,6 +1,8 @@
 # Проверки core-tests на каждом PR и на main: полный набор тестов (кроме тяжёлого) и статический анализ.
 # Тесты инфраструктуры запускают core-bin как внешнюю программу — его публичный main берётся рядом (`../core-bin`).
-# Деревья продуктов приватные: тесты на настоящих Free/PRO здесь пропускаются с причиной и выполняются рядом с продуктами.
+# Пропуск валит прогон (failOnSkipped): здесь каждый тест либо выполняется, либо явно исключён группой с причиной —
+#   product-trees — тесты на настоящих Free/PRO: деревья приватные, выполняются рядом с продуктами;
+#   php81-lint    — на задании PHP 8.1 (проверка «системный PHP — не 8.1» здесь бессмысленна); на PHP 8.4 они идут с php8.1-cli.
 name: CI
 
 on:
@@ -44,9 +46,16 @@ jobs:
           node-version: '24'
       - name: ripgrep and GNU gettext (the tree sweep searches with rg; the translation build needs msgfmt)
         run: sudo apt-get install -y --no-install-recommends ripgrep gettext
+      - name: php8.1 beside PHP 8.4 (the PHP 8.1 lint command runs it)
+        if: matrix.php == '8.4'
+        run: sudo apt-get install -y --no-install-recommends php8.1-cli
+      - name: JS lexer for the comment-strip tests (the version the product uses)
+        run: |
+          composer require --working-dir="$RUNNER_TEMP/peast" --no-interaction --no-progress mck89/peast:1.18.0
+          echo "PEAST_AUTOLOAD=$RUNNER_TEMP/peast/vendor/autoload.php" >> "$GITHUB_ENV"
       - run: composer install --no-interaction --no-progress
         working-directory: core-tests
-      - run: vendor/bin/phpunit --testsuite core-tests
+      - run: vendor/bin/phpunit --testsuite core-tests --exclude-group "product-trees${{ matrix.php == '8.1' && ',php81-lint' || '' }}"
         working-directory: core-tests
       - run: composer stan
         working-directory: core-tests
