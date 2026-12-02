@@ -149,4 +149,28 @@ final class PublishSnapshotTest extends TestCase
 		self::assertSame(1, $this->stage($this->profile([ 'snapshot_paths' => [] ]))[0]);
 		self::assertSame(2, CoreBin::run('publish-snapshot', [ 'stage', $this->repo ])[0]);
 	}
+
+	public function testInternalReferenceTagsAreCutFromCommentsOnlyAndTestsStayAsWritten(): void
+	{
+		$this->put('src/B.php', "<?php\n/* see @ref(TICKET-1) the plan */\n// TICKET-22: why  \n\$code = 'TICKET-3';\n\$a = foo(); // TICKET-4 tail\n  'message TICKET-5 here',\n\$z = y();   //    TICKET-15 spaced\n");
+		$this->put('src/b.test.js', "// TICKET-6 kept as written\n");
+		$this->put('src/c.js', "describe('TICKET-7 title', () => {});\n");
+		$this->put('src/d.yml', "# TICKET-8 note\nkey: TICKET-9 # TICKET-10 tail\n");
+		$this->put('src/e.sh', "echo TICKET-11 # TICKET-12 tail\n");
+		$this->put('src/f.xml', "<a><!-- TICKET-13 --></a>TICKET-14\n");
+		$this->git('add', '-A');
+		$this->git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'refs');
+		$rules = $this->base . '/strip.json';
+		file_put_contents($rules, (string) json_encode([ 'marker' => 'TICKET-[0-9]+', 'wrapper' => '@ref\\([^()]*\\)[:,;]?[ \\t]?', 'anchor' => '[;)]', 'collapse_joint' => true ]));
+		[ $rc, $out, $err ] = CoreBin::run('publish-snapshot', [ 'stage', $this->repo, $this->base . '/stage', '--profile=' . $this->profile(), '--allowlist=' . $this->base . '/allow', '--strip-rules=' . $rules ]);
+		self::assertSame(0, $rc, $err);
+		self::assertStringContainsString('STRIPPED=', $out);
+		self::assertSame("<?php\n/* see the plan */\n// [internal]: why\n\$code = 'TICKET-3';\n\$a = foo(); // [internal] tail\n  'message [internal] here',\n\$z = y();   // [internal] spaced\n", $this->staged('src/B.php'));
+		self::assertSame("// TICKET-6 kept as written\n", $this->staged('src/b.test.js'), 'tests ship as written');
+		self::assertSame("describe('[internal] title', () => {});\n", $this->staged('src/c.js'));
+		self::assertSame("# [internal] note\nkey: TICKET-9 # [internal] tail\n", $this->staged('src/d.yml'));
+		self::assertSame("echo TICKET-11 # [internal] tail\n", $this->staged('src/e.sh'));
+		self::assertSame("<a><!-- [internal] --></a>TICKET-14\n", $this->staged('src/f.xml'));
+		self::assertSame(1, CoreBin::run('publish-snapshot', [ 'stage', $this->repo, $this->base . '/stage2', '--profile=' . $this->profile(), '--strip-rules=' . $this->base . '/absent.json' ])[0], 'unreadable rules');
+	}
 }
