@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plathix\DevBin\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Plathix\DevBin\Support\Process;
+
+/**
+ * Снимок для публичного зеркала (`core-bin publish-snapshot stage`). Репозиторий-образец под git, профиль публикации —
+ * данные теста. Проверяется состав, отказы и порядок правок: маркеры `sweep:keep` снимаются до тестов «как есть», тесты
+ * публикуются как написаны.
+ */
+final class PublishSnapshotTest extends TestCase
+{
+	private string $base;
+	private string $repo;
+
+	protected function setUp(): void
+	{
+		$this->base = sys_get_temp_dir() . '/plx-pubsnap-' . bin2hex(random_bytes(4));
+		$this->repo = $this->base . '/repo';
+		$this->put('main.php', "<?php\n\$x = 1;\n");
+		$this->put('src/A.php', "<?php\n\$pattern = 'MARK'; # sweep:keep\n# sweep:keep\n\$y = 2;\n");
+		$this->put('src/__tests__/a.test.js', "it('keeps # sweep:keep', () => {}); # sweep:keep\n");
+		$this->put('src/Dev/Rule.php', "<?php\n");
+		$this->put('tests/T.php', "<?php // as written\n");
+		$this->put('tests/stand/S.php', "<?php // private stand\n");
+		$this->put('notes/x.md', "never\n");
+		$this->put('package.json', "{\"scripts\":{\"lint\":\"node bin/lint.js\",\"deploy\":\"bash bin/deploy.sh\"}}\n");
+		$this->put('bin/lint.js', "require('./lib/helper.js');\n// lib/commented-only.js\n");
+		$this->put('bin/lib/helper.js', "module.exports = 1;\n");
+		$this->put('bin/lib/commented-only.js', "x\n");
+		$this->put('bin/deploy.sh', "echo private\n");
+		$this->put('bin/data.json', "{}\n");
+		$this->put('PUBLIC-README.md', "public readme\n");
+		$this->git('init', '-q');
+		$this->git('add', '-A');
+		$this->git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'init');
+	}
+
+	protected function tearDown(): void
+	{
+		TempTree::remove($this->base);
+	}
+
+	private function put(string $rel, string $text): void
+	{
+		$path = $this->repo . '/' . $rel;
+		if (! is_dir(dirname($path))) {
+			mkdir(dirname($path), 0700, true);
+		}
+		file_put_contents($path, $text);
+	}
+
+	private function git(string ...$args): void
+	{
+		$r = Process::run([ 'git', '-C', $this->repo, ...array_values($args) ]);
+		self::assertSame(0, $r['code'], $r['output']);
+	}
+
+	/** @param array<string,mixed> $override */
+	private function profile(array $override = []): string
+	{
+		$file = $this->base . '/profile.json';
+		file_put_contents($file, (string) json_encode(array_merge([
+			'snapshot_paths' => [ 'main.php', 'src', 'tests', 'package.json' ],
+			'never'          => [ 'notes' => 'private notes', 'bin' => 'assembled separately', 'PUBLIC-README.md' => 'generated' ],
+			'exclude_paths'  => [ 'tests/stand' ],
+			'as_is_globs'    => [ '*/__tests__/*', '*.test.*' ],
+			'as_is_roots'    => [ 'src' ],
+			'bin_roots'      => [ 'data.json' ],
+			'bin_never'      => [ 'deploy.sh' ],
+			'generated'      => [ 'README.md' => 'PUBLIC-README.md' ],
+			'purge'          => [ 'src/Dev' ],
+		], $override)));
+		return $file;
+	}
+
+	/** @return array{0:int,1:string,2:string} */
+	private function stage(?string $profile = null): array
+	{
+		return CoreBin::run('publish-snapshot', [ 'stage', $this->repo, $this->base . '/stage', '--profile=' . ( $profile ?? $this->profile() ), '--allowlist=' . $this->base . '/allow' ]);
+	}
+
+	private function staged(string $rel): string
+	{
+		return (string) file_get_contents($this->base . '/stage/' . $rel);
+	}
+
+	public function testTheSnapshotCarriesTheCompositionAndNothingElse(): void
+	{
+		[ $rc, $out, $err ] = $this->stage();
+		self::assertSame(0, $rc, $err);
+		self::assertStringContainsString('STAGE=' . $this->base . '/stage', $out);
+		self::assertFileExists($this->base . '/stage/main.php');
+		self::assertFileDoesNotExist($this->base . '/stage/notes/x.md', 'never');
+		self::assertFileDoesNotExist($this->base . '/stage/tests/stand/S.php', 'exclude_paths');
+		self::assertFileDoesNotExist($this->base . '/stage/src/Dev/Rule.php', 'purge');
+		self::assertSame("public readme\n", $this->staged('README.md'), 'generated');
+	}
+
+	public function testBinCarriesItsRootsTheManifestNamesAndTheirClosureOnly(): void
+	{
+		self::assertSame(0, $this->stage()[0]);
+		self::assertFileExists($this->base . '/stage/bin/data.json', 'data root');
+		self::assertFileExists($this->base . '/stage/bin/lint.js', 'named by package.json');
+		self::assertFileExists($this->base . '/stage/bin/lib/helper.js', 'loaded by a shipped script');
+		self::assertFileDoesNotExist($this->base . '/stage/bin/lib/commented-only.js', 'named only in a comment');
+		self::assertFileDoesNotExist($this->base . '/stage/bin/deploy.sh', 'bin_never');
+	}
+
+	public function testSweepKeepMarkersAreTakenOffAndRecordedButTestsShipAsWritten(): void
+	{
+		self::assertSame(0, $this->stage()[0]);
+		self::assertSame("<?php\n\$pattern = 'MARK';\n\$y = 2;\n", $this->staged('src/A.php'));
+		self::assertSame("src/A.php\t\$pattern = 'MARK';\n", (string) file_get_contents($this->base . '/allow'));
+		self::assertSame("it('keeps # sweep:keep', () => {}); # sweep:keep\n", $this->staged('src/__tests__/a.test.js'));
+		self::assertSame("<?php // as written\n", $this->staged('tests/T.php'));
+	}
+
+	public function testAnUnclassifiedOrMissingEntryOrADirtyTreeStopsTheRun(): void
+	{
+		$this->put('stray.txt', "x\n");
+		$this->git('add', 'stray.txt');
+		$this->git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'stray');
+		[ $rc, , $err ] = $this->stage();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('stray.txt', $err);
+
+		[ $rc, , $err ] = $this->stage($this->profile([ 'never' => [ 'notes' => 'n', 'bin' => 'b', 'PUBLIC-README.md' => 'g', 'stray.txt' => 's' ], 'snapshot_paths' => [ 'main.php', 'src', 'tests', 'package.json', 'gone' ] ]));
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('gone', $err);
+
+		$this->put('main.php', "<?php // changed\n");
+		[ $rc, , $err ] = $this->stage($this->profile([ 'never' => [ 'notes' => 'n', 'bin' => 'b', 'PUBLIC-README.md' => 'g', 'stray.txt' => 's' ] ]));
+		self::assertSame(1, $rc, 'a working tree that differs from HEAD');
+		self::assertStringContainsString('HEAD', $err);
+	}
+
+	public function testAMissingDataRootOrAnUnreadableProfileIsARefusal(): void
+	{
+		[ $rc, , $err ] = $this->stage($this->profile([ 'bin_roots' => [ 'absent.json' ] ]));
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('BLOCKED: ', $err);
+		self::assertStringContainsString('bin/absent.json', $err);
+		self::assertSame(1, $this->stage($this->base . '/no-profile.json')[0]);
+		self::assertSame(1, $this->stage($this->profile([ 'snapshot_paths' => [] ]))[0]);
+		self::assertSame(2, CoreBin::run('publish-snapshot', [ 'stage', $this->repo ])[0]);
+	}
+}
