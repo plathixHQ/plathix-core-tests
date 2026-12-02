@@ -92,7 +92,7 @@ final class StripCommentsTest extends TestCase
 	public function testStringModeReadsStdinAndKindComesFromThePath(): void
 	{
 		$proc = proc_open(
-			[ 'node', \Plathix\DevBin\Support\CoreBin::script('strip-comments'), '--string', 'x/style.css' ],
+			[ CoreBin::node(), \Plathix\DevBin\Support\CoreBin::script('strip-comments'), '--string', 'x/style.css' ],
 			[ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ],
 			$pipes
 		);

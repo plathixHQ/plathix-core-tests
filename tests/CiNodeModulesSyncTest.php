@@ -133,7 +133,8 @@ final class CiNodeModulesSyncTest extends TestCase
 
 	public function testWithoutCiAndWithoutExplicitDirItRefusesToGuessAHostPath(): void
 	{
-		[ $rc, , $err ] = $this->sync([ 'CI_NODE_MODULES_SLICE_DIR' => '' ]);
+		// Явно вне CI: на раннере GitHub переменная задана самим окружением.
+		[ $rc, , $err ] = $this->sync([ 'CI_NODE_MODULES_SLICE_DIR' => '', 'GITHUB_WORKSPACE' => '' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('CI_NODE_MODULES_SLICE_DIR is not set', $err);
 	}
