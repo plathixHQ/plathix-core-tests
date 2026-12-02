@@ -57,7 +57,8 @@
 		"bin/verify-zip-forbidden",
 		"bin/verify-token-equivalence",
 		"bin/verify-phpcs-ignore-scoper-safety",
-		"bin/check-tree-sweep"
+		"bin/check-tree-sweep",
+		"bin/verify-snapshot-composition"
 	],
 	"config": {
 		"optimize-autoloader": true,
