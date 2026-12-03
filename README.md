@@ -22,6 +22,7 @@ PHP 8.1 or newer, `ext-mbstring`, Composer.
 | `bin/check-option-write-orphans <repo>` | No option or transient is written without a reader. |
 | `bin/check-published-bin-comments <script> <bin-dir>...` | Comments of published scripts do not name PRO. |
 | `bin/wp-cli-command-list <dir>` | Resolves WP-CLI subcommands from source. |
+| `bin/verify-wp-cli-commands <repo> <zip>` | WP-CLI subcommands of the built archive (`<slug>/src/`) equal those of the source (`src/`): the build strips comments, and a lost `@subcommand` docblock renames a subcommand silently. Both sides go through the same independent resolver. Exit 1: lists differ (`-`/`+` lines); 2: no subcommands in the source, no archive or no PHP under the slug. |
 | `bin/verify-release-version <repo> <zip\|stage-dir> X.Y.Z` | Checks the version in a built artifact is the clean `X.Y.Z` in the main-file header, the version constant and (for products with a WordPress.org readme) `Stable tag`; readme not above 10000 bytes. Constant and readme rules come from the product profile. Exit 1: mismatch; 2: cannot check (bad arguments, no profile, missing file). |
 | `bin/verify-zip-composition <repo> <zip>` | Checks a built ZIP against the product's `bin/zip-profile.json` and the repository's `composer.lock`: blocked paths and dev/build-only roles must be absent, required files and patterns present, every file must be allow-listed (exact files, allowed directories, runtime vendor by lock content), no zero-byte JS and (when required) some JS in `assets/js`. All findings are printed. Exit 1: findings; 2: cannot check (no profile or ZIP, bad regex). |
 | `bin/verify-zip-content <zip\|stage-dir>` | Sweeps the text files of a built artifact (not vendor, `.mo`, `.min.js`, `.map`, binaries) for AI-tooling names and internal IPv4 addresses (10/8, 172.16/12, 192.168/16, 127/8). Public addresses and `localhost` are not looked for. Exit 1: findings (`file:line`); 2: artifact cannot be opened. |
@@ -53,9 +54,7 @@ Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly r
 
 ```bash
 composer install
-composer test        # phpunit, fast suite (runs against ../Free and ../Pro)
-composer test:heavy  # two real PRO archive builds
-composer test:full   # both
+composer test        # phpunit (runs against ../Free and ../Pro)
 composer stan   # phpstan, level 8
 ```
 

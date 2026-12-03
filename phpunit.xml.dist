@@ -12,10 +12,6 @@
 	<testsuites>
 		<testsuite name="core-tests">
 			<directory>tests</directory>
-			<exclude>tests/Heavy</exclude>
-		</testsuite>
-		<testsuite name="heavy">
-			<directory>tests/Heavy</directory>
 		</testsuite>
 	</testsuites>
 	<source>
