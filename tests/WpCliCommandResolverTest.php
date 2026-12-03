@@ -77,10 +77,4 @@ final class WpCliCommandResolverTest extends TestCase
 		[ $rc ] = CommandRunner::run(new WpCliCommandListCommand(), []);
 		self::assertSame(2, $rc);
 	}
-
-	public function testRealProTreeRegistersCommands(): void
-	{
-		$lines = ( new Resolver() )->resolve(ProductTrees::pro() . '/src/Modules/Cli')['lines'];
-		self::assertNotSame([], $lines, 'в src/Modules/Cli PRO не найдено ни одной подкоманды WP-CLI');
-	}
 }

@@ -77,7 +77,7 @@ final class CiWpCoreSnapshotTest extends TestCase
 		$procs = [];
 		foreach ([ 'a', 'b' ] as $name) {
 			$procs[ $name ] = proc_open(
-				[ 'node', \Plathix\DevBin\Support\CoreBin::script('ci-wp-core-snapshot'), '--ref', self::REF, '--dest', $this->dir . '/' . $name ],
+				[ CoreBin::node(), \Plathix\DevBin\Support\CoreBin::script('ci-wp-core-snapshot'), '--ref', self::REF, '--dest', $this->dir . '/' . $name ],
 				[ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', '/dev/null', 'w' ], 2 => [ 'file', '/dev/null', 'w' ] ],
 				$pipes,
 				null,

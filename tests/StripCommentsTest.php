@@ -41,6 +41,22 @@ final class StripCommentsTest extends TestCase
 		self::assertSame("<?php\nfunction f(int \$a): int {\n\treturn \$a; // phpcs:ignore Foo.Bar\n}\n", file_get_contents($this->dir . '/a.php'));
 	}
 
+	/**
+	 * WP-CLI читает имя подкоманды из докблока (`@subcommand`) во время работы: докблок метода зарегистрированной команды
+	 * остаётся, докблок остального кода — вырезается. Сверка подкоманд на настоящем ZIP — `verify-wp-cli-commands`.
+	 */
+	public function testWpCliCommandDocblockStaysAndOtherDocblocksGo(): void
+	{
+		$doc = "\t/**\n\t * Creates a folder.\n\t *\n\t * @subcommand make-it\n\t */\n";
+		file_put_contents($this->dir . '/Module.php', "<?php\nWP_CLI::add_command( 'demo folder', new FolderCommand() );\n");
+		file_put_contents($this->dir . '/FolderCommand.php', "<?php\nclass FolderCommand {\n" . $doc . "\tpublic function create() {}\n}\n");
+		file_put_contents($this->dir . '/Other.php', "<?php\nclass Other {\n" . $doc . "\tpublic function create() {}\n}\n");
+		[ $rc, , $err ] = $this->strip();
+		self::assertSame(0, $rc, $err);
+		self::assertStringContainsString('@subcommand make-it', (string) file_get_contents($this->dir . '/FolderCommand.php'));
+		self::assertSame("<?php\nclass Other {\n\tpublic function create() {}\n}\n", file_get_contents($this->dir . '/Other.php'));
+	}
+
 	public function testCssAndShellCommentsAreRemovedAndShebangAndModeStay(): void
 	{
 		file_put_contents($this->dir . '/s.css', "a { /* x */ color: red; } /* tail */\n");
@@ -92,7 +108,7 @@ final class StripCommentsTest extends TestCase
 	public function testStringModeReadsStdinAndKindComesFromThePath(): void
 	{
 		$proc = proc_open(
-			[ 'node', \Plathix\DevBin\Support\CoreBin::script('strip-comments'), '--string', 'x/style.css' ],
+			[ CoreBin::node(), \Plathix\DevBin\Support\CoreBin::script('strip-comments'), '--string', 'x/style.css' ],
 			[ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ],
 			$pipes
 		);

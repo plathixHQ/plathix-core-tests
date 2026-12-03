@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Php81Lint\Command;
 use Plathix\DevBin\Support\Process;
 
 /** Разбор staged-PHP на 8.1: настоящий php8.1, настоящий git-индекс. */
+#[Group('php81-lint')]
 final class Php81LintCommandTest extends TestCase
 {
 	private string $dir;
