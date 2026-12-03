@@ -100,7 +100,7 @@ final class DeployInstanceTest extends TestCase
 		self::assertStringContainsString('>> deployed_commit=abc', $out);
 		self::assertSame([ '.plathix-backup-old-' ], array_values(array_unique(array_map(
 			static fn (string $n): string => (string) preg_replace('/\d+$/', '', $n),
-			array_values(array_filter((array) scandir($this->site . '/wp-content/plugins'), static fn (string $n): bool => str_starts_with($n, '.plathix')))
+			array_values(array_filter(scandir($this->site . '/wp-content/plugins') ?: [], static fn (string $n): bool => str_starts_with($n, '.plathix')))
 		))));
 		self::assertStringContainsString('scp p=w d', (string) file_get_contents($this->fake . '/log'), 'пароль — значение после первого `=`, с пробелом');
 	}
