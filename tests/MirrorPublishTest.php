@@ -84,10 +84,10 @@ final class MirrorPublishTest extends TestCase
 		file_put_contents($path, $text);
 	}
 
-	/** Поддельный `gh api`: один прогон CI на push с заданным итогом. */
-	private function ci(string $conclusion): void
+	/** Поддельный `gh api`: статус коммита по контексту `main-guard` (combined status API) с заданным итогом. */
+	private function ci(string $state): void
 	{
-		$json = (string) json_encode([ 'workflow_runs' => [ [ 'name' => 'CI', 'event' => 'push', 'status' => 'completed', 'conclusion' => $conclusion, 'html_url' => 'https://ci.example.invalid/1' ] ] ]);
+		$json = (string) json_encode([ 'statuses' => [ [ 'context' => 'main-guard', 'state' => $state, 'target_url' => 'https://ci.example.invalid/1' ] ] ]);
 		file_put_contents($this->base . '/fakebin/gh', "#!/bin/sh\nprintf '%s' '" . $json . "'\n");
 		chmod($this->base . '/fakebin/gh', 0700);
 	}
