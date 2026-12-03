@@ -50,7 +50,7 @@ final class BuildZipAnalysisTest extends TestCase
 		self::assertStringContainsString('builds/latest-analysis.zip', $out);
 		self::assertSame(1, preg_match('/^OUT=(.+)$/m', $out, $m));
 		$zip = new \ZipArchive();
-		self::assertTrue($zip->open($m[1]));
+		self::assertTrue($zip->open((string) ($m[1] ?? '')));
 		self::assertStringContainsString('return is_multisite();', (string) $zip->getFromName('plathix/src/A.php'), 'src is not scoped: the function is not fully qualified');
 		self::assertNotFalse($zip->getFromName('plathix/src/Dev/Rule.php'), 'a dev-only directory of the product stays in the analysis tree');
 		$zip->close();
