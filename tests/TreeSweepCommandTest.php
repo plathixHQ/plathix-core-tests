@@ -170,4 +170,25 @@ final class TreeSweepCommandTest extends TestCase
 		}
 		self::assertSame(0, $rc, 'from a sibling directory the exclusion still holds: ' . $err);
 	}
+
+	public function testRulesAreTakenFromAPartOfAProfileByJsonPointer(): void
+	{
+		$profile = $this->base . '/profile.json';
+		file_put_contents($profile, (string) json_encode([
+			'allow'        => [ 'src' ],
+			'content/sweep' => self::one('SECRET-[0-9]+'),
+		]));
+		$at = fn (string $pointer): array => CommandRunner::run(new Command(), [ $this->tree, $profile . $pointer ]);
+		self::assertSame(0, $at('#/content~1sweep')[0], 'a clean tree under the rules found at the pointer');
+		$this->put('src/B.php', "SECRET-7\n");
+		[ $rc, , $err ] = $at('#/content~1sweep');
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('stage/src/B.php:1:SECRET-7', $err);
+		[ $rc, , $err ] = $at('#/absent');
+		self::assertSame(2, $rc, 'a part that is not there cannot be judged');
+		self::assertStringContainsString('profile.json#/absent', $err);
+		self::assertSame(2, $at('#/allow')[0], 'a part without classes cannot be judged');
+		self::assertSame(2, $at('#/content~1sweep/absent')[0], 'a missing deeper part is not its parent');
+		self::assertSame(2, CommandRunner::run(new Command(), [ $this->tree, $profile ])[0], 'the whole profile is not a rule set');
+	}
 }

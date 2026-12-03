@@ -8,11 +8,12 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\Process;
 
 /**
- * CLI `check-tree-sweep <каталог> <правила.json> [--allowlist=<файл>]`: проверка дерева по классам шаблонов. Поиск делает `rg`
+ * CLI `check-tree-sweep <каталог> <правила.json[#/указатель]> [--allowlist=<файл>]`: проверка дерева по классам шаблонов. Поиск делает `rg`
  * (его выбор файлов — скрытые, `.gitignore` внутри дерева, двоичные — и есть контракт проверки), команда решает по каждому
  * классу сама: код выхода `rg` и непустой список совпадений вместе, построчный опт-аут, отказ при любом сбое поиска.
  *
- * Правила — данные вызывающего (шаблоны здесь не записаны):
+ * Правила — данные вызывающего (шаблоны здесь не записаны): весь файл или его часть по JSON Pointer после `#`
+ * (`профиль.json#/content_sweep` — правила живут в профиле продукта рядом с остальными его данными):
  *   { "globs":   { "<набор>": [ "<маска rg>" | "@<другой набор>", … ] },
  *     "classes": [ { "message": "<что найдено>", "pattern": "<регулярное выражение>", "globs": [ "<маска>" | "@<набор>", … ],
  *                    "pcre2": false, "ignore_case": false, "hidden": false, "no_ignore": false,
@@ -36,7 +37,7 @@ final class Command implements Runnable
 			}
 		}
 		if (count($plain) !== 2) {
-			fwrite($err, "Usage: check-tree-sweep <каталог> <правила.json> [--allowlist=<файл>]\n");
+			fwrite($err, "Usage: check-tree-sweep <каталог> <правила.json[#/указатель]> [--allowlist=<файл>]\n");
 			return 2;
 		}
 		[ $dir, $rulesFile ] = $plain;
@@ -93,9 +94,21 @@ final class Command implements Runnable
 	 */
 	private function classes(string $file, string $root): array
 	{
+		$pointer = null;
+		$hash    = strpos($file, '#/');
+		if ($hash !== false) {
+			$pointer = substr($file, $hash + 1);
+			$file    = substr($file, 0, $hash);
+		}
 		$raw   = is_file($file) ? file_get_contents($file) : false;
 		$rules = $raw === false ? null : json_decode($raw, true);
+		if ($pointer !== null) {
+			$rules = $this->at($rules, $pointer);
+		}
 		if (! is_array($rules) || ! is_array($rules['classes'] ?? null) || $rules['classes'] === []) {
+			if ($pointer !== null) {
+				$file .= '#' . $pointer;
+			}
 			throw new \RuntimeException("правила не прочитаны или в них нет классов: {$file}");
 		}
 		$sets   = is_array($rules['globs'] ?? null) ? $rules['globs'] : [];
@@ -117,6 +130,24 @@ final class Command implements Runnable
 			];
 		}
 		return $result;
+	}
+
+	/**
+	 * Часть документа по JSON Pointer (RFC 6901): `/a/b`, `~1` — `/`, `~0` — `~`. Нет такой части — null.
+	 *
+	 * @param  mixed $doc
+	 * @return mixed
+	 */
+	private function at($doc, string $pointer)
+	{
+		foreach (array_slice(explode('/', $pointer), 1) as $token) {
+			$key = str_replace([ '~1', '~0' ], [ '/', '~' ], $token);
+			if (! is_array($doc) || ! array_key_exists($key, $doc)) {
+				return null;
+			}
+			$doc = $doc[ $key ];
+		}
+		return $doc;
 	}
 
 	/**
