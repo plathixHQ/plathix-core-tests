@@ -43,6 +43,7 @@
 		"bin/class-H1a",
 		"bin/check-option-write-orphans",
 		"bin/wp-cli-command-list",
+		"bin/verify-wp-cli-commands",
 		"bin/check-published-bin-comments",
 		"bin/check-test-isolation",
 		"bin/find-orphan-vendor-files",
@@ -68,14 +69,9 @@
 	},
 	"scripts": {
 		"test": "phpunit --testsuite core-tests",
-		"test:heavy": "phpunit --testsuite heavy",
-		"test:full": [
-			"@test",
-			"@test:heavy"
-		],
 		"stan": "phpstan analyse --memory-limit=512M"
 	},
 	"suggest": {
-		"ext-zip": "Needed by the heavy suite that unpacks a built plugin archive."
+		"ext-zip": "Needed by the checks that read a built plugin archive."
 	}
 }
