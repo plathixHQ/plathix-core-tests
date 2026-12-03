@@ -54,7 +54,7 @@ Every gate exits 0 when clean, 1 on findings, 2 when the check cannot honestly r
 
 ```bash
 composer install
-composer test        # phpunit (runs against ../Free and ../Pro)
+composer test        # phpunit
 composer stan   # phpstan, level 8
 ```
 
