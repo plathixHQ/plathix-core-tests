@@ -1,7 +1,6 @@
 # Проверки core-tests на каждом PR и на main: полный набор тестов (кроме тяжёлого) и статический анализ.
 # Тесты инфраструктуры запускают core-bin как внешнюю программу — его публичный main берётся рядом (`../core-bin`).
 # Пропуск валит прогон (failOnSkipped): здесь каждый тест либо выполняется, либо явно исключён группой с причиной —
-#   product-trees — тесты на настоящих Free/PRO: деревья приватные, выполняются рядом с продуктами;
 #   php81-lint    — на задании PHP 8.1 (проверка «системный PHP — не 8.1» здесь бессмысленна); на PHP 8.4 они идут с php8.1-cli.
 name: CI
 
@@ -68,7 +67,7 @@ jobs:
           echo "PEAST_AUTOLOAD=$RUNNER_TEMP/peast/vendor/autoload.php" >> "$GITHUB_ENV"
       - run: composer install --no-interaction --no-progress
         working-directory: core-tests
-      - run: vendor/bin/phpunit --testsuite core-tests --exclude-group "product-trees${{ matrix.php == '8.1' && ',php81-lint' || '' }}"
+      - run: vendor/bin/phpunit --testsuite core-tests ${{ matrix.php == '8.1' && '--exclude-group php81-lint' || '' }}
         working-directory: core-tests
       - run: composer stan
         working-directory: core-tests

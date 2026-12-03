@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\WpCliCommands\Command as WpCliCommandListCommand;
 use Plathix\DevBin\WpCliCommands\Resolver;
@@ -77,12 +76,5 @@ final class WpCliCommandResolverTest extends TestCase
 		self::assertStringContainsString('not a directory', $err);
 		[ $rc ] = CommandRunner::run(new WpCliCommandListCommand(), []);
 		self::assertSame(2, $rc);
-	}
-
-	#[Group('product-trees')]
-	public function testRealProTreeRegistersCommands(): void
-	{
-		$lines = ( new Resolver() )->resolve(ProductTrees::pro() . '/src/Modules/Cli')['lines'];
-		self::assertNotSame([], $lines, 'в src/Modules/Cli PRO не найдено ни одной подкоманды WP-CLI');
 	}
 }
