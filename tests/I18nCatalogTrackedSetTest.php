@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\I18nCatalog\TrackedSet;
@@ -18,9 +19,7 @@ final class I18nCatalogTrackedSetTest extends TestCase
 		return [ 'Free' => [ 'free' ], 'PRO' => [ 'pro' ] ];
 	}
 
-	/**
-	 * @dataProvider editions
-	 */
+	#[DataProvider('editions')]
 	#[Group('product-trees')]
 	public function testTrackedSetOfRealProductIsOnlyCanonicalCatalogs(string $edition): void
 	{
