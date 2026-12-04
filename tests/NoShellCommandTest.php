@@ -35,7 +35,10 @@ final class NoShellCommandTest extends TestCase
 		chmod($this->dir . '/' . $path, 0755);
 	}
 
-	/** @param list<string> $args @return array{0:int,1:string,2:string} */
+	/**
+	 * @param list<string> $args
+	 * @return array{0:int,1:string,2:string}
+	 */
 	private function check(array $args = []): array
 	{
 		Process::run([ 'git', '-C', $this->dir, 'add', '-A' ]);
