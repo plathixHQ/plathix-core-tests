@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Выбор WP-CLI репозитория: `vendor/bin/wp`, затем локальный phar, затем системный `wp`. Скрипты-заглушки печатают
- * свои аргументы и окружение, так что проверяется выбор и передача аргументов, а не сам WP-CLI.
+ * WP-CLI repository selection: `vendor/bin/wp`, then the local phar, then the system `wp`. Stub scripts print
+ * their arguments and environment, so selection and argument passing are tested, not WP-CLI itself.
  */
 final class WpCliLocalTest extends TestCase
 {
@@ -50,7 +50,7 @@ final class WpCliLocalTest extends TestCase
 		$this->stub('vendor/bin/wp', "#!/bin/sh\necho \"composer:\$*\"\nexit 3\n");
 		$this->stub('.local-tools/wp-cli/wp-cli.phar', "<?php echo 'phar';");
 		[ $rc, $out ] = $this->wp([ 'i18n', 'make-pot', '--slug=x y' ]);
-		self::assertSame(3, $rc, 'код выхода WP-CLI возвращается как есть');
+		self::assertSame(3, $rc, 'the WP-CLI exit code is returned unchanged');
 		self::assertSame("composer:i18n make-pot --slug=x y\n", $out);
 	}
 

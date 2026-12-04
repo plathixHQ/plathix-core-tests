@@ -7,9 +7,9 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * `deploy-stand` (core-bin): ставит доставленный сборкой ZIP на стенд и доказывает, что встал именно он. `scp` и `ssh` —
- * заглушки в PATH: `scp` пишет журнал, `ssh` для установки читает скрипт из stdin и отвечает признаками, для чтения
- * BUILD_INFO печатает файл `deployed`; `unzip` — настоящий.
+ * `deploy-stand` (core-bin): installs the ZIP delivered by the build on the stand and proves that it is the one installed. `scp` and `ssh` —
+ * stubs in PATH: `scp` writes a log, `ssh` reads the installation script from stdin and responds with markers, and for reading
+ * BUILD_INFO prints the `deployed` file; `unzip` is real.
  */
 final class DeployStandTest extends TestCase
 {
@@ -29,7 +29,7 @@ final class DeployStandTest extends TestCase
 		);
 		foreach ([ 'unzip', 'sh', 'cat' ] as $tool) {
 			$path = trim((string) shell_exec('command -v ' . $tool));
-			self::assertNotSame('', $path, $tool . ' нужен тесту');
+			self::assertNotSame('', $path, $tool . ' is required by the test');
 			symlink($path, $this->fake . '/' . $tool);
 		}
 		$this->zip('builds/plathix-latest.zip', "commit=abc\n");
@@ -104,7 +104,7 @@ final class DeployStandTest extends TestCase
 		[ $rc, , $err ] = $this->deploy($elsewhere);
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('DEPLOY BLOCKED', $err);
-		self::assertFileDoesNotExist($this->fake . '/log', 'отказ до копирования на стенд');
+		self::assertFileDoesNotExist($this->fake . '/log', 'refusal before copying to the stand');
 		[ $rc, , $err ] = $this->deploy($elsewhere, [ 'PLX_DEPLOY_UNDELIVERED_OK' => '1' ]);
 		self::assertSame(0, $rc, $err);
 		self::assertStringContainsString('WARNING', $err);

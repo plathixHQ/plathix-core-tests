@@ -8,13 +8,13 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\PluginContext;
 
 /**
- * Гейт версии в собранном артефакте: `verify-release-version <корень репозитория> <zip|каталог stage> X.Y.Z`.
+ * Version gate for the built artifact: `verify-release-version <repository root> <zip|stage directory> X.Y.Z`.
  *
- * В артефакте версия — чистая, без хвоста сборки: заголовок `Version:` главного файла, константа версии
- * (`bootstrap`) и, если у продукта есть readme для WordPress.org, `Stable tag:` равны `X.Y.Z`; readme не больше 10000
- * байт (требование Plugin Handbook: файл крупнее 10k даёт ошибки). Какая константа и есть ли `Stable tag` — данные
- * профиля продукта (`bin/product-profile.json`). Выход: 0 — чисто; 1 — расхождение; 2 — честно проверить нельзя
- * (плохие аргументы, нет профиля или артефакта, нет нужного файла).
+ * The artifact version must be clean, with no build suffix: the `Version:` header in the main file, the version constant
+ * (`bootstrap`) and, if the product has a readme for WordPress.org, `Stable tag:` must equal `X.Y.Z`; the readme must be no larger than 10000
+ * bytes (Plugin Handbook requirement: a file larger than 10k may result in errors). Which constant to check and whether `Stable tag` exists come from the
+ * product profile (`bin/product-profile.json`). Exit codes: 0 — clean; 1 — mismatch; 2 — cannot verify reliably
+ * (bad arguments, missing profile or artifact, missing required file).
  */
 final class Command implements Runnable
 {
@@ -23,14 +23,14 @@ final class Command implements Runnable
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 3 || preg_match('/^[0-9]+\.[0-9]+\.[0-9]+\z/', $args[2]) !== 1) {
-			fwrite($err, "Usage: verify-release-version <корень репозитория> <zip|каталог stage> X.Y.Z\n");
+			fwrite($err, "Usage: verify-release-version <repository root> <zip|stage directory> X.Y.Z\n");
 			return 2;
 		}
 		[ $root, $artifact, $version ] = $args;
 		try {
 			$ctx = PluginContext::detect($root);
 			if ($ctx->versionConstant === null || $ctx->readmeStableTag === null) {
-				throw new \RuntimeException('в bin/product-profile.json нет version_constant или readme_stable_tag');
+				throw new \RuntimeException('bin/product-profile.json lacks version_constant or readme_stable_tag');
 			}
 			$read = $this->reader($artifact, $ctx->slug);
 			$main = $read($ctx->mainFile());
@@ -64,8 +64,8 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * @return callable(string):string содержимое файла артефакта по относительному пути
-	 * @throws \RuntimeException артефакт не открыт
+	 * @return callable(string):string artifact file contents by relative path
+	 * @throws \RuntimeException artifact could not be opened
 	 */
 	private function reader(string $artifact, string $slug): callable
 	{
@@ -73,19 +73,19 @@ final class Command implements Runnable
 			return static function (string $rel) use ($artifact): string {
 				$text = @file_get_contents(rtrim($artifact, '/') . '/' . $rel);
 				if ($text === false) {
-					throw new \RuntimeException("в каталоге нет файла {$rel}");
+					throw new \RuntimeException("file {$rel} not found in directory");
 				}
 				return $text;
 			};
 		}
 		$zip = new \ZipArchive();
 		if (! is_file($artifact) || $zip->open($artifact) !== true) {
-			throw new \RuntimeException("артефакт не открыт: {$artifact}");
+			throw new \RuntimeException("artifact could not be opened: {$artifact}");
 		}
 		return static function (string $rel) use ($zip, $slug, $artifact): string {
 			$text = $zip->getFromName($slug . '/' . $rel);
 			if ($text === false) {
-				throw new \RuntimeException("в архиве {$artifact} нет файла {$slug}/{$rel}");
+				throw new \RuntimeException("file {$slug}/{$rel} not found in archive {$artifact}");
 			}
 			return $text;
 		};

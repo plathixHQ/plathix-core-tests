@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Php81Lint\Command;
 use Plathix\DevBin\Support\Process;
 
-/** Разбор staged-PHP на 8.1: настоящий php8.1, настоящий git-индекс. */
+/** Parsing staged PHP on 8.1: the real php8.1, the real Git index. */
 #[Group('php81-lint')]
 final class Php81LintCommandTest extends TestCase
 {
@@ -20,7 +20,7 @@ final class Php81LintCommandTest extends TestCase
 	protected function setUp(): void
 	{
 		if (Process::run([ 'which', 'php8.1' ])['code'] !== 0) {
-			self::markTestSkipped('php8.1 не установлен');
+			self::markTestSkipped('php8.1 is not installed');
 		}
 		$this->cwd = (string) getcwd();
 		$this->dir = sys_get_temp_dir() . '/plx-php81-' . bin2hex(random_bytes(4));
@@ -57,7 +57,7 @@ final class Php81LintCommandTest extends TestCase
 		$this->stage('a.php', "<?php\nfinal class A { public function f(): int { return 1; } }\n");
 		[ $rc, $out ] = $this->lint();
 		self::assertSame(0, $rc);
-		self::assertStringContainsString('1 файл(ов) разбираются на PHP 8.1', $out);
+		self::assertStringContainsString('1 file(s) parse on PHP 8.1', $out);
 	}
 
 	public function testSyntaxNewerThan81IsRed(): void
@@ -72,7 +72,7 @@ final class Php81LintCommandTest extends TestCase
 	{
 		$this->stage('a.php', "<?php\nreadonly class A {}\n");
 		file_put_contents($this->dir . '/a.php', "<?php\nclass A {}\n");
-		self::assertSame(1, $this->lint()[0], 'проверяется индекс, а не рабочее дерево');
+		self::assertSame(1, $this->lint()[0], 'the index is checked, not the working tree');
 	}
 
 	public function testVendorAndNonPhpAreSkippedAndExplicitFilesAreChecked(): void
@@ -89,10 +89,10 @@ final class Php81LintCommandTest extends TestCase
 		putenv('PLX_PHP81=' . trim(Process::run([ 'which', 'php' ])['output']));
 		$other = Process::run([ trim(Process::run([ 'which', 'php' ])['output']), '-r', 'echo PHP_MINOR_VERSION;' ])['output'];
 		if ($other === '1') {
-			self::markTestSkipped('системный php — это 8.1');
+			self::markTestSkipped('the system php is 8.1');
 		}
 		[ $rc, , $err ] = $this->lint([ 'ghost.php' ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('а нужен 8.1', $err);
+		self::assertStringContainsString('but 8.1 is required', $err);
 	}
 }

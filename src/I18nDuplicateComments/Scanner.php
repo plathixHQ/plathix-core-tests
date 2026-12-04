@@ -7,15 +7,15 @@ namespace Plathix\DevBin\I18nDuplicateComments;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * `wp i18n make-pot` оставляет на итоговый msgid ровно один блочный комментарий переводчика (с меткой translators), даже когда
- * несколько мест вызова с одним msgid написали разный текст; остальные молча теряются из `.pot`.
- * Сканер намеренно узкий, не разбор грамматики gettext: один блочный комментарий `translators:` непосредственно
- * перед вызовом `__()`, `_e()`, `esc_html__()`, `esc_html_e()`, `esc_attr__()`, `esc_attr_e()`, `_n()`.
- * msgctxt, многострочные вызовы и множественное число как отдельный ключ не поддерживаются.
+ * `wp i18n make-pot` leaves exactly one translator block comment (with the translators label) for the resulting msgid, even when
+ * multiple call sites with the same msgid contain different text; the others are silently lost from the `.pot`.
+ * The scanner is intentionally narrow, not a parser for gettext grammar: one `translators:` block comment immediately
+ * before a call to `__()`, `_e()`, `esc_html__()`, `esc_html_e()`, `esc_attr__()`, `esc_attr_e()`, `_n()`.
+ * msgctxt, multiline calls, and plural forms as a separate key are not supported.
  */
 final class Scanner
 {
-	/** Что считается вызовом gettext для этого сканера (единственное описание). */
+	/** What counts as a gettext call for this scanner (the sole definition). */
 	public const CALL_PATTERN = '/(^|[^A-Za-z0-9_])(__|_e|esc_html__|esc_html_e|esc_attr__|esc_attr_e|_n)\s*\(/';
 
 	public const COMMENT_PATTERN = '/^\/\*\s*translators:/';
@@ -23,9 +23,9 @@ final class Scanner
 	public const MSGID_PATTERN = "/\\(\\s*'[^']*'/";
 
 	/**
-	 * @param  list<string> $roots каталоги исходников
-	 * @return array<string,list<array{file:string,line:int,comment:string}>> msgid → записи групп, где комментарии различаются
-	 * @throws \RuntimeException корень не каталог или файл не читается
+	 * @param  list<string> $roots source directories
+	 * @return array<string,list<array{file:string,line:int,comment:string}>> msgid → group entries where comments differ
+	 * @throws \RuntimeException root is not a directory or a file cannot be read
 	 */
 	public function conflicts(array $roots): array
 	{
@@ -38,7 +38,7 @@ final class Scanner
 		foreach ($this->files($roots) as $file) {
 			$text = @file_get_contents($file);
 			if ($text === false) {
-				throw new \RuntimeException('не прочитать ' . $file);
+				throw new \RuntimeException('cannot read ' . $file);
 			}
 			$comment = '';
 			foreach (explode("\n", $text) as $i => $line) {

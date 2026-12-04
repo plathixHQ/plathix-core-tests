@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Support;
 
-/** Обход файлов дерева: единственный владелец обхода для сканеров. Скрытые каталоги и файлы пропускаются. */
+/** Traverses the file tree: the sole traversal owner for scanners. Hidden directories and files are skipped. */
 final class TreeFiles
 {
 	/**
-	 * @param  list<string> $paths     пути относительно корня: файл или каталог
-	 * @param  list<string> $skipPrefix префиксы относительных путей, которые исключаются
-	 * @return list<string> относительные пути файлов по алфавиту
+	 * @param  list<string> $paths     paths relative to the root: a file or directory
+	 * @param  list<string> $skipPrefix prefixes of relative paths to exclude
+	 * @return list<string> relative file paths in alphabetical order
 	 */
 	public static function list(string $root, array $paths, array $skipPrefix = [], string $extension = ''): array
 	{
@@ -55,7 +55,7 @@ final class TreeFiles
 		}
 	}
 
-	/** Удаляет каталог со всем содержимым; ссылки удаляются как ссылки, по ним не ходят. Нет каталога — ничего не делает. */
+	/** Removes a directory and all its contents; links are removed as links and are not traversed. If the directory is absent, does nothing. */
 	public static function remove(string $dir): void
 	{
 		if (! is_dir($dir) || is_link($dir)) {
@@ -72,7 +72,7 @@ final class TreeFiles
 	}
 
 	/**
-	 * Все файлы каталога рекурсивно (в том числе скрытые), пути относительно него, по алфавиту.
+	 * All files in the directory recursively (including hidden files), with paths relative to it, in alphabetical order.
 	 *
 	 * @return list<string>
 	 */

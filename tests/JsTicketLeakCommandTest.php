@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\JsTicketLeak\Command;
 use Plathix\DevBin\Support\Process;
 
-/** Метка тикета в добавленных строках прод-JS: настоящий git-репозиторий, диапазон и индекс. */
+/** Ticket marker in added lines of production JS: real git repository, range, and index. */
 final class JsTicketLeakCommandTest extends TestCase
 {
 	private string $dir;
@@ -76,7 +76,7 @@ final class JsTicketLeakCommandTest extends TestCase
 		file_put_contents($this->dir . '/resources/js/a.js', "const a = 1;\nconst t = '" . $this->label() . "';\n");
 		$this->git([ 'add', '-A' ]);
 		$this->git([ '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'leak' ]);
-		self::assertSame(0, $this->check()[0], 'индекс пуст');
+		self::assertSame(0, $this->check()[0], 'index is empty');
 		self::assertSame(1, $this->check('HEAD~1..HEAD')[0]);
 	}
 

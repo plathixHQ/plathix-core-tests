@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Конвейер сборки ZIP по профилям продукта: шаги, имя и псевдоним, проверки из профиля, доставка. Репозиторий —
- * настоящий git, `zip` и `unzip` — настоящие, вырезатель комментариев — настоящий.
+ * ZIP build pipeline by product profiles: steps, name and alias, profile checks, delivery. The repository is a real git
+ * repository, `zip` and `unzip` are real, and the comment stripper is real.
  */
 final class BuildZipTest extends TestCase
 {
@@ -101,7 +101,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame([ 'plathix/includes/bootstrap.php', 'plathix/plathix.php', 'plathix/readme.txt', 'plathix/src/A.php', 'plathix/uninstall.php' ], array_keys($entries));
 		self::assertSame("<?php\nfinal class A {}\n", $entries['plathix/src/A.php']);
 		self::assertStringContainsString("'PLATHIX_VERSION', '1.0.0'", $entries['plathix/includes/bootstrap.php']);
-		self::assertSame($before, glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [], 'stage удалён после успешной сборки');
+		self::assertSame($before, glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [], 'stage removed after successful build');
 	}
 
 	public function testReleaseNameHasNoTestSuffix(): void
@@ -124,7 +124,7 @@ final class BuildZipTest extends TestCase
 		self::assertStringContainsString('the verification verify-fail failed', $err);
 		self::assertStringContainsString('gate saw', $err);
 		self::assertMatchesRegularExpression('~^STAGE=/tmp/plx-buildzip-test\.~m', $out);
-		self::assertSame([], glob($this->tree->root . '/builds/*.zip') ?: [], 'ничего не доставлено');
+		self::assertSame([], glob($this->tree->root . '/builds/*.zip') ?: [], 'nothing was delivered');
 		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
 			TempTree::remove($left);
 		}
@@ -144,7 +144,7 @@ final class BuildZipTest extends TestCase
 	public function testUnknownStepAndAnEmptyStageStopTheBuild(): void
 	{
 		$this->profiles([ 'steps' => [ 'no-such-step' ] ]);
-		self::assertStringContainsString('неизвестный шаг сборки: no-such-step', $this->build()[2]);
+		self::assertStringContainsString('unknown build step: no-such-step', $this->build()[2]);
 		$this->profiles([ 'steps' => [] ]);
 		[ $rc, , $err ] = $this->build();
 		self::assertSame(1, $rc);
@@ -176,7 +176,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame([ 2, 2, 1 ], $codes);
 	}
 
-	/** Держит блокировку дерева на `$seconds`, записав в файл «держателя»; возвращает процесс. */
+	/** Holds the tree lock for `$seconds`, writing the holder to a file; returns the process. */
 	private function holdLock(int $seconds): mixed
 	{
 		$file = $this->tree->root . '/.build.lock';
@@ -222,7 +222,7 @@ final class BuildZipTest extends TestCase
 	public function testReportCarriesTheHumanReadableSize(): void
 	{
 		[ , $out ] = $this->build();
-		self::assertStringNotContainsString('version bumped', $out, 'вывод шагов не попадает в отчёт');
+		self::assertStringNotContainsString('version bumped', $out, 'step output is not included in the report');
 		self::assertMatchesRegularExpression('~^SIZE=\d+([.,]\d)?[KM]?$~m', $out);
 	}
 
@@ -239,8 +239,8 @@ final class BuildZipTest extends TestCase
 		TempTree::remove($old);
 		TempTree::remove($fresh);
 		self::assertSame(0, $rc);
-		self::assertTrue($oldGone, 'старый остаток удалён');
-		self::assertTrue($freshStays, 'свежий каталог (чужая идущая сборка) не тронут');
+		self::assertTrue($oldGone, 'old residue was removed');
+		self::assertTrue($freshStays, 'fresh directory (another ongoing build) was left untouched');
 	}
 
 	public function testGeneratedAssetsAreCopiedAndStrippedAndEmptyAssetsStopTheBuild(): void
@@ -255,7 +255,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame(0, $rc, $err);
 		$r = $this->report($out);
 		$entries = $this->entries($r['OUT']);
-		self::assertSame("a { color: red; }\n", $entries['plathix/assets/css/app.css'], 'комментарии сгенерированных ассетов вырезаны');
+		self::assertSame("a { color: red; }\n", $entries['plathix/assets/css/app.css'], 'comments in generated assets were stripped');
 		self::assertSame("<?php\nreturn array();\n", $entries['plathix/assets/js/app.asset.php']);
 		TempTree::remove($this->tree->root . '/assets/js');
 		mkdir($this->tree->root . '/assets/js', 0700);

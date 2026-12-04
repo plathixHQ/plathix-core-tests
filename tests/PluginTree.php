@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
-/** Временное дерево плагина для тестов гейтов: главный файл с заголовком и нужные файлы. */
+/** Temporary plugin tree for gate tests: main file with a header and required files. */
 final class PluginTree
 {
 	public readonly string $root;

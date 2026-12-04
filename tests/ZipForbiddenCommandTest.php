@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\ZipForbidden\Command;
 
 /**
- * Исполнитель запретных шаблонов: файл правил даёт владелец (в тестах — вымышленные слова), исполнитель ничего не
- * знает о продуктах.
+ * Forbidden-pattern executor: the owner provides the rules file (fictional words in tests); the executor knows nothing
+ * about products.
  */
 final class ZipForbiddenCommandTest extends TestCase
 {
@@ -73,7 +73,7 @@ final class ZipForbiddenCommandTest extends TestCase
 		self::assertSame(0, $this->check($this->rules([ [ 'pattern' => 'Zebrafish', 'mode' => 'code' ] ]))[0]);
 		self::assertSame(1, $this->check($this->rules([ [ 'pattern' => 'Zebrafish', 'mode' => 'all' ] ]))[0]);
 		$this->tree([ 'src/b.php' => "<?php\n\$z = 'Zebrafish';\n" ]);
-		self::assertSame(1, $this->check($this->rules([ [ 'pattern' => 'Zebrafish', 'mode' => 'code' ] ]))[0], 'в строке кода — находка');
+		self::assertSame(1, $this->check($this->rules([ [ 'pattern' => 'Zebrafish', 'mode' => 'code' ] ]))[0], 'found in a code line');
 	}
 
 	public function testDefaultSkipsCoverTranslationsAndMinifiedAndCustomOnesReplaceThem(): void
@@ -91,7 +91,7 @@ final class ZipForbiddenCommandTest extends TestCase
 	{
 		$this->tree([ 'src/Known.php' => 'Zebrafish', 'BUILD_INFO' => "branch=Zebrafish\n" ]);
 		$rule = [ 'pattern' => 'Zebrafish', 'exclude_files' => [ '**/Known.php' ], 'skip_in_test' => [ 'BUILD_INFO' ] ];
-		self::assertSame(0, $this->check($this->rules([ $rule ]))[0], 'test: BUILD_INFO пропущен, Known.php исключён');
+		self::assertSame(0, $this->check($this->rules([ $rule ]))[0], 'test: BUILD_INFO skipped, Known.php excluded');
 		[ $rc, $err ] = $this->check($this->rules([ $rule ]), [ '--kind=release' ]);
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('BUILD_INFO:1', $err);

@@ -8,15 +8,15 @@ use Plathix\DevBin\Runnable;
 
 
 /**
- * CLI гейта SafeHtml: `check-safehtml-echo-gate <корень репозитория>`.
- * Выход: 0 — нарушений нет; 1 — есть (находки в stderr); 2 — проверку честно не выполнить.
+ * SafeHtml gate CLI: `check-safehtml-echo-gate <repository root>`.
+ * Exit codes: 0 — no violations; 1 — violations found (findings in stderr); 2 — the check cannot be performed reliably.
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 1) {
-			fwrite($err, "Usage: check-safehtml-echo-gate <корень репозитория>\n");
+			fwrite($err, "Usage: check-safehtml-echo-gate <repository root>\n");
 			return 2;
 		}
 		try {

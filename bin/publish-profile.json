@@ -1,0 +1,60 @@
+{
+  "snapshot_paths": [
+    "src",
+    "composer.json",
+    "phpstan.neon",
+    "phpunit.xml.dist",
+    "README.md",
+    "LICENSE",
+    ".gitignore",
+    "tests"
+  ],
+  "never": {
+    "spec": "specifications, audits and process history",
+    ".github": "workflows of the private repository; the public CI is its own package",
+    ".claude": "AI tooling",
+    "AGENTS.md": "AI tooling",
+    "CLAUDE.md": "AI tooling",
+    "bin": "assembled separately: the published scripts named in composer.json, plus the ones they pull in",
+    "vendor": "installed by composer, not shipped as source",
+    ".phpunit.cache": "local test runner cache"
+  },
+  "exclude_paths": [
+    "tests/TreeSweepCommandTest.php",
+    "tests/JsChecksTest.php",
+    "tests/ZipContentCommandTest.php"
+  ],
+  "as_is_globs": [
+    "*/__tests__/*",
+    "*/__mocks__/*",
+    "*.test.*",
+    "*.spec.*"
+  ],
+  "tests_dir": "tests",
+  "as_is_roots": [
+    "src"
+  ],
+  "bin_roots": [],
+  "bin_never": [],
+  "generated": {},
+  "purge": [
+    "CLAUDE.md",
+    "AGENTS.md",
+    ".claudeignore",
+    ".claude",
+    ".mcp.json",
+    ".cursorrules",
+    ".cursor",
+    ".github/copilot-instructions.md"
+  ],
+  "sweep_keep": {
+    "src/ZipContent/Command.php": [
+      "\tprivate const AI_TOOLING = '/claude|anthropic|chatgpt|copilot|codex/i';"
+    ]
+  },
+  "public_url": "https://github.com/plathixHQ/plathix-core-tests.git",
+  "committer": {
+    "name": "Plathix Publish Bot",
+    "email": "plathix-publish@local"
+  }
+}

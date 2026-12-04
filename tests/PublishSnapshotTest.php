@@ -8,9 +8,9 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Снимок для публичного зеркала (`core-bin publish-snapshot stage`). Репозиторий-образец под git, профиль публикации —
- * данные теста. Проверяется состав, отказы и порядок правок: маркеры `sweep:keep` снимаются до тестов «как есть», тесты
- * публикуются как написаны.
+ * Snapshot for the public mirror (`core-bin publish-snapshot stage`). The sample repository is under git, and the publication
+ * profile is test data. Composition, refusals, and edit ordering are checked: `sweep:keep` markers are removed before “as-is”
+ * tests, while tests are published as written.
  */
 final class PublishSnapshotTest extends TestCase
 {
@@ -191,12 +191,12 @@ final class PublishSnapshotTest extends TestCase
 		[ $rc, , $err ] = $check();
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('BLOCKED: marker found:', $err);
-		self::assertStringContainsString('не в объявленном составе: stray.txt', $err);
-		self::assertStringContainsString('красных: 2', $err, 'every gate runs');
+		self::assertStringContainsString('not in the declared composition: stray.txt', $err);
+		self::assertStringContainsString('failures: 2', $err, 'every gate runs');
 
 		[ $rc, , $err ] = CoreBin::run('publish-snapshot', [ 'check', $this->repo, $this->base . '/stage', '--profile=' . $this->base . '/profile.json', '--sweep-rules=' . $rules ], [ 'PLX_GATES_PATH' => $this->base . '/no-gates' ]);
 		self::assertSame(1, $rc, 'a gate that is not installed is not a pass');
-		self::assertStringContainsString('не установлена', $err);
+		self::assertStringContainsString('is not installed', $err);
 		self::assertSame(2, CoreBin::run('publish-snapshot', [ 'check', $this->repo, $this->base . '/stage' ])[0], 'no sweep rules');
 	}
 
@@ -206,7 +206,7 @@ final class PublishSnapshotTest extends TestCase
 		self::assertSame("src/A.php\t\$pattern = 'MARK';\nbin/data.json\t{}\n", (string) file_get_contents($this->base . '/allow'));
 		[ $rc, , $err ] = $this->stage($this->profile([ 'sweep_keep' => [ 'bin/data.json' => [ '{"gone": 1}' ] ] ]));
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('устарело', $err);
+		self::assertStringContainsString('the permission is stale', $err);
 		self::assertSame(1, $this->stage($this->profile([ 'sweep_keep' => [ 'bin/data.json' => '{}' ] ]))[0], 'a list of lines, not a string');
 	}
 }

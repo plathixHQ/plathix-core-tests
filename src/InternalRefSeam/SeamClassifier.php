@@ -14,10 +14,10 @@ namespace Plathix\DevBin\InternalRefSeam;
  */
 final class SeamClassifier {
 
-	public const EMPTY_COMMENT     = 'пустой-комментарий';
-	public const DANGLING_PUNCT    = 'висячая-пунктуация';
-	public const DOUBLE_PUNCT      = 'двойной-знак';
-	public const LOWERCASE_AFTER   = 'строчная-после-шва';
+	public const EMPTY_COMMENT     = 'empty-comment';
+	public const DANGLING_PUNCT    = 'dangling-punctuation';
+	public const DOUBLE_PUNCT      = 'double-mark';
+	public const LOWERCASE_AFTER   = 'lowercase-after-seam';
 	public const TAG_PATTERN       = '/@internal' . '-ref\([^()]*\)[:,;]?[ \t]?/u';
 
 	/**

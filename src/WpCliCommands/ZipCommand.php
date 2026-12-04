@@ -8,20 +8,20 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\PluginContext;
 
 /**
- * CLI `verify-wp-cli-commands <корень репозитория> <zip>`: подкоманды WP-CLI в собранной поставке те же, что в исходнике.
+ * CLI `verify-wp-cli-commands <repository root> <zip>`: WP-CLI subcommands in the built distribution match the source.
  *
- * Сборка вырезает комментарии, а WP-CLI берёт имя подкоманды из докблока (`@subcommand`) во время работы: срезанный
- * докблок переименовывает подкоманду молча. Обе стороны разбирает один независимый резолвер (он не зовёт код вырезания):
- * `src/` репозитория и `<slug>/src/` архива.
- * Выход: 0 — списки равны; 1 — расходятся (печатаются строки, которых нет с одной из сторон); 2 — судить нельзя
- * (в исходнике нет подкоманд, архив не открыт, не определён плагин).
+ * The build strips comments, while WP-CLI reads the subcommand name from the docblock (`@subcommand`) at runtime: a stripped
+ * docblock silently renames the subcommand. One independent resolver parses both sides (it does not call the stripping code):
+ * the repository's `src/` and the archive's `<slug>/src/`.
+ * Exit codes: 0 — lists match; 1 — they differ (lines missing from either side are printed); 2 — cannot determine
+ * (the source has no subcommands, the archive cannot be opened, or the plugin cannot be detected).
  */
 final class ZipCommand implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 2) {
-			fwrite($err, "Usage: verify-wp-cli-commands <корень репозитория> <zip>\n");
+			fwrite($err, "Usage: verify-wp-cli-commands <repository root> <zip>\n");
 			return 2;
 		}
 		[ $root, $artifact ] = $args;
@@ -31,7 +31,7 @@ final class ZipCommand implements Runnable
 			$slug   = PluginContext::detect($root)->slug;
 			$source = ( new Resolver() )->resolve($root . '/src')['lines'];
 			if ($source === []) {
-				throw new \RuntimeException("в {$root}/src нет подкоманд WP-CLI — сравнивать нечего");
+				throw new \RuntimeException("there are no WP-CLI subcommands in {$root}/src — nothing to compare");
 			}
 			$extract = $this->extractSources($artifact, $slug . '/src/');
 			$built   = ( new Resolver() )->resolve($extract)['lines'];
@@ -59,12 +59,12 @@ final class ZipCommand implements Runnable
 		return 1;
 	}
 
-	/** PHP-файлы `<prefix>**` архива во временный каталог; каталог — корень дерева исходников поставки. */
+	/** Extract archive PHP files matching `<prefix>**` into a temporary directory; the directory is the distribution source tree root. */
 	private function extractSources(string $artifact, string $prefix): string
 	{
 		$zip = new \ZipArchive();
 		if (! is_file($artifact) || $zip->open($artifact) !== true) {
-			throw new \RuntimeException("архив не открыт: {$artifact}");
+			throw new \RuntimeException("archive cannot be opened: {$artifact}");
 		}
 		$dir = sys_get_temp_dir() . '/plx-wp-cli-zip-' . bin2hex(random_bytes(6));
 		try {
@@ -76,11 +76,11 @@ final class ZipCommand implements Runnable
 				}
 				$target = $dir . '/' . substr($name, strlen($prefix));
 				if (! is_dir(dirname($target)) && ! mkdir(dirname($target), 0777, true) && ! is_dir(dirname($target))) {
-					throw new \RuntimeException("каталог не создан: {$target}");
+					throw new \RuntimeException("directory was not created: {$target}");
 				}
 				$text = $zip->getFromIndex($i);
 				if ($text === false || file_put_contents($target, $text) === false) {
-					throw new \RuntimeException("файл не распакован: {$name}");
+					throw new \RuntimeException("file was not extracted: {$name}");
 				}
 				++$found;
 			}
@@ -89,7 +89,7 @@ final class ZipCommand implements Runnable
 		}
 		if ($found === 0) {
 			$this->remove($dir);
-			throw new \RuntimeException("в архиве нет PHP-файлов под {$prefix}");
+			throw new \RuntimeException("the archive contains no PHP files under {$prefix}");
 		}
 		return $dir;
 	}

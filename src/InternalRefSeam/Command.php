@@ -39,12 +39,12 @@ final class Command {
 		);
 
 		fwrite( $stderr, "\n" );
-		fwrite( $stderr, 'строк с тегом:   ' . $report->total . "\n" );
+		fwrite( $stderr, 'lines with the tag:   ' . $report->total . "\n" );
 		foreach ( $order as $class ) {
 			fwrite( $stderr, '  ' . $class . ': ' . $counts[ $class ] . "\n" );
 		}
-		fwrite( $stderr, 'требуют правки:  ' . $report->defects() . "\n" );
-		fwrite( $stderr, 'уже целые:       ' . ( $report->total - $report->defects() ) . "\n" );
+		fwrite( $stderr, 'need fixing:       ' . $report->defects() . "\n" );
+		fwrite( $stderr, 'already intact:    ' . ( $report->total - $report->defects() ) . "\n" );
 
 		return $report->defects() > 0 ? 1 : 0;
 	}

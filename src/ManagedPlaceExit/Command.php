@@ -8,8 +8,8 @@ use Plathix\DevBin\Runnable;
 
 
 /**
- * CLI сканера периметра управляемых мест: `find-managed-place-exit --free-root=<Free с vendor> <корень проверяемого дерева>`.
- * Выход: 0 — находок нет; 1 — находки (печатаются, затем `path: src/…` каждого названного класса); 2 — сканер не может работать.
+ * CLI scanner for the perimeter of managed places: `find-managed-place-exit --free-root=<Free with vendor> <root of the tree being checked>`.
+ * Exit codes: 0 — no findings; 1 — findings (printed, followed by `path: src/…` for each named class); 2 — the scanner cannot operate.
  */
 final class Command implements Runnable
 {
@@ -21,7 +21,7 @@ final class Command implements Runnable
 			str_starts_with($arg, '--free-root=') ? $free = substr($arg, strlen('--free-root=')) : $rest[] = $arg;
 		}
 		if ($free === null || count($rest) !== 1) {
-			fwrite($err, "Usage: find-managed-place-exit --free-root=<Free> <корень>\n");
+			fwrite($err, "Usage: find-managed-place-exit --free-root=<Free> <root>\n");
 			return 2;
 		}
 		try {

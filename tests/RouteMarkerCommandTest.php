@@ -7,7 +7,7 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\RouteMarker\Command;
 
-/** Три route-маркера в теле issue: каждый засчитывается только целой строкой. */
+/** Three route markers in the issue body: each is counted only as a whole line. */
 final class RouteMarkerCommandTest extends TestCase
 {
 	private function rc(string $body): int

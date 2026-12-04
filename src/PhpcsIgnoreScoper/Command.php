@@ -9,27 +9,28 @@ use Plathix\DevBin\Support\Reprint;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Гейт «`phpcs:ignore` переживает scoper»: `verify-phpcs-ignore-scoper-safety <корень> --fast [файлы...]` или `--full`.
+ * Gate "`phpcs:ignore` survives scoper": `verify-phpcs-ignore-scoper-safety <root> --fast [files...]` or `--full`.
  *
- * php-scoper перепечатывает код через AST и теряет или сдвигает комментарий в конце строки кода, а подавление phpcs
- * привязано к строке. `--fast`: в `src/` (или в перечисленных файлах) нет `// phpcs:ignore` на строке с кодом (допустимы
- * отдельная строка перед оператором и `<?php // phpcs:ignore`). `--full`: каждый `phpcs:ignore` файлов `src/` есть и после
- * репринта через php-scoper (число строк не уменьшилось) и привязан к тому же коду. Применимо только к репозиторию со
- * `scoper.inc.php` (иначе пропуск, код 0). Выход: 0 — чисто или неприменимо; 1 — находки; 2 — честно проверить нельзя
- * (аргументы; для `--full` нет php-scoper, vendor/enshrined, git).
+ * php-scoper reprints code through the AST and loses or shifts an end-of-line comment, while phpcs suppression is
+ * tied to the line. `--fast`: there is no `// phpcs:ignore` on a line with code in `src/` (or in the listed files;
+ * a separate line before the statement and `<?php // phpcs:ignore` are allowed). `--full`: every `phpcs:ignore` in
+ * `src/` is present after reprinting through php-scoper (the line count did not decrease) and remains tied to the same
+ * code. Applies only to a repository with `scoper.inc.php` (otherwise skipped, code 0). Exit: 0 — clean or not
+ * applicable; 1 — findings; 2 — cannot verify reliably (arguments; for `--full`, php-scoper, vendor/enshrined, or git
+ * is missing).
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) < 2 || ! in_array($args[1], [ '--fast', '--full' ], true)) {
-			fwrite($err, "PHPCS-IGNORE-SCOPER-SAFETY FAIL: usage: verify-phpcs-ignore-scoper-safety <корень> --fast [файлы...] | --full\n");
+			fwrite($err, "PHPCS-IGNORE-SCOPER-SAFETY FAIL: usage: verify-phpcs-ignore-scoper-safety <root> --fast [files...] | --full\n");
 			return 2;
 		}
 		$root = rtrim($args[0], '/');
 		$mode = $args[1];
 		if (! is_file($root . '/scoper.inc.php')) {
-			fwrite($out, "SKIPPED (phpcs-ignore-scoper-safety): {$root}/scoper.inc.php не существует — гейт применим только к репозиторию со scoper-изоляцией.\n");
+			fwrite($out, "SKIPPED (phpcs-ignore-scoper-safety): {$root}/scoper.inc.php does not exist — the gate applies only to a repository with scoper isolation.\n");
 			return 0;
 		}
 		return $mode === '--fast' ? $this->fast($root, array_slice($args, 2), $out, $err) : $this->full($root, $out, $err);
@@ -57,10 +58,10 @@ final class Command implements Runnable
 			}
 		}
 		if ($report !== []) {
-			fwrite($err, "\nPHPCS-IGNORE-SCOPER-SAFETY FAIL: новый trailing phpcs:ignore (на строке кода, не standalone) в src/ — php-scoper AST-репринт теряет или сдвигает такой комментарий:\n" . implode("\n", $report) . "\n\nПеренеси комментарий на отдельную строку ПЕРЕД statement, который он подавляет.\n");
+			fwrite($err, "\nPHPCS-IGNORE-SCOPER-SAFETY FAIL: new trailing phpcs:ignore (on a line with code, not standalone) in src/ — php-scoper AST reprint loses or shifts this comment:\n" . implode("\n", $report) . "\n\nMove the comment to a separate line BEFORE the statement it suppresses.\n");
 			return 1;
 		}
-		fwrite($out, 'PHPCS-IGNORE-SCOPER-SAFETY OK (--fast): trailing phpcs:ignore не найден (' . count($files) . " файлов просканировано).\n");
+		fwrite($out, 'PHPCS-IGNORE-SCOPER-SAFETY OK (--fast): no trailing phpcs:ignore found (' . count($files) . " files scanned).\n");
 		return 0;
 	}
 
@@ -73,7 +74,7 @@ final class Command implements Runnable
 		$work = sys_get_temp_dir() . '/plx-phpcsignore-' . bin2hex(random_bytes(5));
 		try {
 			mkdir($work, 0700);
-			// Комментарии не вырезаются: проверяется, что теряет и сдвигает сам scoper.
+			// Comments are not stripped: this checks what scoper itself loses and shifts.
 			$expected = Reprint::expectedTree($root, $work, false);
 			$reprint  = Reprint::scopedSrc($root, $expected, $work, false);
 			$bad      = [];
@@ -91,7 +92,7 @@ final class Command implements Runnable
 				$afterN  = $this->count($reLines);
 				$after  += $afterN;
 				if ($afterN < $beforeN) {
-					$bad[] = "src/{$rel}: было {$beforeN}, стало {$afterN} (потеряно " . ( $beforeN - $afterN ) . ')';
+					$bad[] = "src/{$rel}: was {$beforeN}, became {$afterN} (lost " . ( $beforeN - $afterN ) . ')';
 					continue;
 				}
 				$b = $this->anchors($srcLines);
@@ -101,7 +102,7 @@ final class Command implements Runnable
 						continue;
 					}
 					if (! str_starts_with($a[ $comment ], $anchor) && ! str_starts_with($anchor, $a[ $comment ])) {
-						$bad[] = "src/{$rel}: phpcs:ignore привязан к другому коду после репринта (было: '" . substr($anchor, 0, 60) . "', стало: '" . substr($a[ $comment ], 0, 60) . "')";
+						$bad[] = "src/{$rel}: phpcs:ignore is tied to different code after reprint (was: '" . substr($anchor, 0, 60) . "', became: '" . substr($a[ $comment ], 0, 60) . "')";
 					}
 				}
 			}
@@ -112,13 +113,13 @@ final class Command implements Runnable
 			TreeFiles::remove($work);
 		}
 		if ($bad !== []) {
-			fwrite($err, "\nPHPCS-IGNORE-SCOPER-SAFETY FAIL (--full): php-scoper AST-репринт теряет или сдвигает phpcs:ignore (было {$before}, стало {$after}):\n");
+			fwrite($err, "\nPHPCS-IGNORE-SCOPER-SAFETY FAIL (--full): php-scoper AST reprint loses or shifts phpcs:ignore (was {$before}, became {$after}):\n");
 			foreach ($bad as $line) {
 				fwrite($err, "  {$line}\n");
 			}
 			return 1;
 		}
-		fwrite($out, "PHPCS-IGNORE-SCOPER-SAFETY OK (--full): все phpcs:ignore в src/ пережили scoper-репринт без потерь и без смещения привязки к коду (было {$before}, стало {$after}).\n");
+		fwrite($out, "PHPCS-IGNORE-SCOPER-SAFETY OK (--full): all phpcs:ignore in src/ survived scoper reprint without loss or a shift in their code bindings (was {$before}, became {$after}).\n");
 		return 0;
 	}
 
@@ -128,7 +129,7 @@ final class Command implements Runnable
 		return count(array_filter($lines, static fn (string $l): bool => str_contains($l, 'phpcs:ignore')));
 	}
 
-	/** Привязка как у оригинала: `комментарий` → код той же строки либо следующей строки кода (без пустых и комментариев). */
+	/** Binding as in the original: `comment` → code on the same line or on the next line of code (excluding blank lines and comments). */
 	private function norm(string $s): string
 	{
 		$s = (string) preg_replace('/[ \t]+/', '', $s);

@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\TokenEquivalence\Command;
 
 /**
- * Вырезание комментариев не меняет токены кода. Проверка доказывает и свою чувствительность: подмена вырезателя на
- * портящий код даёт красный. Корпус — файлы-образцы с комментариями всех видов, HTML и CSS.
+ * Stripping comments does not change code tokens. The check also proves its sensitivity: replacing the stripper with
+ * code that spoils the result produces a red result. The corpus consists of sample files with all kinds of comments, HTML, and CSS.
  */
 final class TokenEquivalenceCommandTest extends TestCase
 {
@@ -108,6 +108,6 @@ final class TokenEquivalenceCommandTest extends TestCase
 			putenv($saved === false ? 'CORE_BIN' : 'CORE_BIN=' . $saved);
 		}
 		self::assertSame(2, $rc, $err);
-		self::assertStringContainsString('вырезатель комментариев не отработал', $err);
+		self::assertStringContainsString('verify-token-equivalence: comment stripper failed for', $err);
 	}
 }

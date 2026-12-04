@@ -9,16 +9,17 @@ use Plathix\DevBin\Support\PluginContext;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Гейт собранных ресурсов в поставке: `verify-zip-built-assets <корень репозитория> <zip>`.
+ * Gate for built assets in the package: `verify-zip-built-assets <repository root> <zip>`.
  *
- * Что должно лежать в ZIP, определяется деревом репозитория, а не списком имён (новый файл проверяется без правки гейта).
- * Какие правила действуют у продукта — флаги `bin/zip-profile.json`:
- *   `webpack_entries_required` — каждая точка входа `webpack.config.js` даёт `assets/js/<имя>.js` или (CSS-only без
- *     пустого JS) `assets/css/<имя>.css`; список читает `node` из самого конфига (нет node, конфиг не читается или без
- *     точек входа — отказ, а не пропуск);
- *   `css_from_resources` — каждый файл `resources/css/*` есть как `assets/css/<файл>`;
- *   `static_img_required` — каждый файл `static/img/**` есть в ZIP под тем же путём.
- * Выход: 0 — чисто; 1 — чего-то не хватает; 2 — честно проверить нельзя.
+ * What must be present in the ZIP is determined by the repository tree, not by a list of names (a new file is checked
+ * without changing the gate).
+ * The product's rules are controlled by the `bin/zip-profile.json` flags:
+ *   `webpack_entries_required` — each `webpack.config.js` entry point produces `assets/js/<name>.js` or (CSS-only,
+ *     without an empty JS file) `assets/css/<name>.css`; the list is read by `node` from the config itself (if node is
+ *     unavailable, the config cannot be read, or there are no entry points — fail rather than skip);
+ *   `css_from_resources` — each `resources/css/*` file exists as `assets/css/<file>`;
+ *   `static_img_required` — each `static/img/**` file exists in the ZIP under the same path.
+ * Exit codes: 0 — clean; 1 — something is missing; 2 — cannot verify reliably.
  */
 final class Command implements Runnable
 {
@@ -38,7 +39,7 @@ JS;
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 2) {
-			fwrite($err, "Usage: verify-zip-built-assets <корень репозитория> <zip>\n");
+			fwrite($err, "Usage: verify-zip-built-assets <repository root> <zip>\n");
 			return 2;
 		}
 		[ $root, $artifact ] = $args;
@@ -46,7 +47,7 @@ JS;
 		try {
 			$ctx = PluginContext::detect($root);
 			if ($ctx->zip === []) {
-				throw new \RuntimeException('нет профиля состава поставки bin/zip-profile.json');
+				throw new \RuntimeException('package profile bin/zip-profile.json is missing');
 			}
 			$names = $this->names($artifact, $ctx->slug . '/');
 			$want  = [];
@@ -88,14 +89,14 @@ JS;
 	}
 
 	/**
-	 * @return array<string,true> файлы поставки относительно каталога плагина
+	 * @return array<string,true> package files relative to the plugin directory
 	 * @throws \RuntimeException
 	 */
 	private function names(string $artifact, string $prefix): array
 	{
 		$zip = new \ZipArchive();
 		if (! is_file($artifact) || $zip->open($artifact) !== true) {
-			throw new \RuntimeException("артефакт не открыт: {$artifact}");
+			throw new \RuntimeException("artifact could not be opened: {$artifact}");
 		}
 		$names = [];
 		for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -108,7 +109,7 @@ JS;
 		return $names;
 	}
 
-	/** @return list<string> файлы каталога (рекурсивно или только верхний уровень), отсортированы */
+	/** @return list<string> directory files (recursively or top-level only), sorted */
 	private function filesIn(string $dir, bool $recursive): array
 	{
 		if (! is_dir($dir)) {

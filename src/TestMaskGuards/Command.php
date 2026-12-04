@@ -9,15 +9,15 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\PluginContext;
 
 /**
- * CLI гейта новых guard в тестах: `check-no-new-test-mask-guards <корень репозитория>` (Free или PRO).
- * Выход: 0 — новых guard нет; 1 — найден файл вне исключений и baseline; 2 — проверку честно не выполнить.
+ * CLI gate for new guards in tests: `check-no-new-test-mask-guards <repository root>` (Free or PRO).
+ * Exit codes: 0 — no new guards; 1 — a file was found outside the exclusions and baseline; 2 — the check cannot be completed reliably.
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 1) {
-			fwrite($err, "Usage: check-no-new-test-mask-guards <корень репозитория>\n");
+			fwrite($err, "Usage: check-no-new-test-mask-guards <repository root>\n");
 			return 2;
 		}
 		try {
@@ -27,10 +27,10 @@ final class Command implements Runnable
 			return 2;
 		}
 		foreach ($found as $rel => $rows) {
-			fwrite($err, "\ncheck-no-new-test-mask-guards: FAILED " . $rel . " — новый function_exists()/class_exists()-guard вне tests/stubs.php и вне baseline\n" . implode("\n", $rows) . "\n");
+			fwrite($err, "\ncheck-no-new-test-mask-guards: FAILED " . $rel . " — new function_exists()/class_exists() guard outside tests/stubs.php and baseline\n" . implode("\n", $rows) . "\n");
 		}
 		if ($found === []) {
-			fwrite($out, "check-no-new-test-mask-guards: OK — нет новых function_exists()/class_exists()-guard вне stubs.php/baseline\n");
+			fwrite($out, "check-no-new-test-mask-guards: OK — no new function_exists()/class_exists() guards outside stubs.php/baseline\n");
 		}
 		return $found === [] ? 0 : 1;
 	}

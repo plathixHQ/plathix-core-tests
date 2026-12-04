@@ -3,7 +3,7 @@
 /**
  * Plathix core-tests check.
  *
- * Usage: verify-snapshot-composition <снимок> <профиль публикации>
+ * Usage: verify-snapshot-composition <snapshot> <publication profile>
  *
  * @package Plathix\DevBin
  */

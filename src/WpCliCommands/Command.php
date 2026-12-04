@@ -7,7 +7,7 @@ namespace Plathix\DevBin\WpCliCommands;
 use Plathix\DevBin\Runnable;
 
 
-/** CLI резолвера подкоманд WP-CLI: `wp-cli-command-list <корень дерева>`; строки «Класс::метод=подкоманда». Выход: 0, 2 — не каталог. */
+/** CLI entry point for the WP-CLI subcommand resolver: `wp-cli-command-list <tree root>`; lines are “Class::method=subcommand”. Exit codes: 0, 2 — not a directory. */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int

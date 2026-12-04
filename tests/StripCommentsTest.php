@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Вырезание комментариев из поставки: обёртка `core-bin` вокруг PHP-программы. Проверяется поведение на готовых
- * образцах каждого вида файла, сохранение прав и неприкосновенность vendor и неизвестных файлов.
+ * Stripping comments from the distribution: a `core-bin` wrapper around the PHP program. Behavior is checked on ready-made
+ * samples of each file type, preservation of permissions, and leaving vendor and unknown files untouched.
  */
 final class StripCommentsTest extends TestCase
 {
@@ -42,8 +42,8 @@ final class StripCommentsTest extends TestCase
 	}
 
 	/**
-	 * WP-CLI читает имя подкоманды из докблока (`@subcommand`) во время работы: докблок метода зарегистрированной команды
-	 * остаётся, докблок остального кода — вырезается. Сверка подкоманд на настоящем ZIP — `verify-wp-cli-commands`.
+	 * WP-CLI reads the subcommand name from the docblock (`@subcommand`) at runtime: the docblock of a registered command method
+	 * remains, while docblocks in the rest of the code are removed. Subcommands are checked on the actual ZIP by `verify-wp-cli-commands`.
 	 */
 	public function testWpCliCommandDocblockStaysAndOtherDocblocksGo(): void
 	{
@@ -88,7 +88,7 @@ final class StripCommentsTest extends TestCase
 		[ $rc, , $err ] = $this->strip('--autoload=' . $this->dir . '/no/autoload.php');
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('BUILD BLOCKED: comment strip: the JS lexer (Peast) is not installed', $err);
-		self::assertSame("// note\nconst a = 1;\n", file_get_contents($this->dir . '/a.js'), 'файл не тронут при отказе');
+		self::assertSame("// note\nconst a = 1;\n", file_get_contents($this->dir . '/a.js'), 'file left untouched on failure');
 	}
 
 	public function testJsIsStrippedWhenTheLexerIsAvailable(): void
@@ -98,7 +98,7 @@ final class StripCommentsTest extends TestCase
 			$autoload = dirname(__DIR__, 2) . '/Free/vendor/autoload.php';
 		}
 		if (! is_file($autoload)) {
-			self::markTestSkipped('нет лексера JS (Peast): задайте PEAST_AUTOLOAD');
+			self::markTestSkipped('JS lexer (Peast) is unavailable: set PEAST_AUTOLOAD');
 		}
 		file_put_contents($this->dir . '/a.js', "// note\nconst a = 1; // trailing\n/* block */\n");
 		self::assertSame(0, $this->strip('--autoload=' . $autoload)[0]);

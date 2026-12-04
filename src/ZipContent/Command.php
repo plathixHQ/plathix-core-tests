@@ -7,12 +7,12 @@ namespace Plathix\DevBin\ZipContent;
 use Plathix\DevBin\Runnable;
 
 /**
- * Гейт содержимого поставки: `verify-zip-content <zip|каталог stage>`.
+ * Delivery-content gate: `verify-zip-content <zip|stage directory>`.
  *
- * В текстовых файлах поставки нет (1) названий ИИ-инструментов и (2) внутренних IPv4-адресов — стандартных частных
- * диапазонов 10/8, 172.16/12, 192.168/16 и петли 127/8; публичные адреса, имена и `localhost` не ищутся. Не
- * просматриваются vendor, `.mo`, `.min.js`, `.map` и двоичные файлы. Все находки печатаются как `файл:строка`.
- * Выход: 0 — чисто; 1 — находки; 2 — честно проверить нельзя (аргументы, артефакт не открыт).
+ * Delivery text files contain neither (1) AI-tool names nor (2) internal IPv4 addresses — the standard private
+ * ranges 10/8, 172.16/12, 192.168/16 and loopback 127/8; public addresses, names and `localhost` are not searched. The
+ * vendor, `.mo`, `.min.js`, `.map` and binary files are not scanned. All findings are printed as `file:line`.
+ * Exit codes: 0 — clean; 1 — findings; 2 — cannot verify reliably (arguments, artifact not opened).
  */
 final class Command implements Runnable
 {
@@ -23,7 +23,7 @@ final class Command implements Runnable
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 1) {
-			fwrite($err, "Usage: verify-zip-content <zip|каталог stage>\n");
+			fwrite($err, "Usage: verify-zip-content <zip|stage directory>\n");
 			return 2;
 		}
 		try {
@@ -51,7 +51,7 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * @return array<string,string> путь → содержимое просматриваемых текстовых файлов
+	 * @return array<string,string> path → contents of scanned text files
 	 * @throws \RuntimeException
 	 */
 	private function files(string $artifact): array
@@ -75,7 +75,7 @@ final class Command implements Runnable
 		}
 		$zip = new \ZipArchive();
 		if (! is_file($artifact) || $zip->open($artifact) !== true) {
-			throw new \RuntimeException("артефакт не открыт: {$artifact}");
+			throw new \RuntimeException("artifact not opened: {$artifact}");
 		}
 		for ($i = 0; $i < $zip->numFiles; $i++) {
 			$name = (string) $zip->getNameIndex($i);

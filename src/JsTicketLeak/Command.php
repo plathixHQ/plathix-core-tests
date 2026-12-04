@@ -8,24 +8,24 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\Process;
 
 /**
- * CLI `check-js-ticket-leak <корень> [<диапазон diff>]` (замена `check-js-ticket-leak.sh`): в добавленных строках
- * `resources/js/**.js` (кроме `__tests__`) не должно быть метки тикета (идентификатор пакета или номер задачи) вне JS-комментариев:
- * терсер режет только комментарии, а метка в строковом литерале или шаблоне уедет в прод-бандл. Диапазон по умолчанию — индекс (`--cached`).
- * Выход: 0 — чисто; 1 — найдены метки; 2 — git не выполнился.
+ * CLI `check-js-ticket-leak <repository root> [<diff range>]` (replacement for `check-js-ticket-leak.sh`): added lines in
+ * `resources/js/**.js` (except `__tests__`) must not contain a ticket marker (package identifier or issue number) outside JS comments:
+ * the minifier strips only comments, while a marker in a string literal or template will end up in the production bundle. The default range is the index (`--cached`).
+ * Exit codes: 0 — clean; 1 — markers found; 2 — git failed to run.
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) < 1 || count($args) > 2) {
-			fwrite($err, "Usage: check-js-ticket-leak <корень репозитория> [<диапазон diff>]\n");
+			fwrite($err, "Usage: check-js-ticket-leak <repository root> [<diff range>]\n");
 			return 2;
 		}
 		$root = rtrim($args[0], '/');
 		$diff = $args[1] ?? '--cached';
 		$names = Process::run([ 'git', '-C', $root, 'diff', $diff, '--name-only', '--diff-filter=ACMT' ]);
 		if ($names['code'] !== 0) {
-			fwrite($err, 'check-js-ticket-leak: git diff не выполнился: ' . trim($names['output']) . "\n");
+			fwrite($err, 'check-js-ticket-leak: git diff failed to run: ' . trim($names['output']) . "\n");
 			return 2;
 		}
 		$report = [];
@@ -35,7 +35,7 @@ final class Command implements Runnable
 			}
 			$patch = Process::run([ 'git', '-C', $root, 'diff', $diff, '--', $file ]);
 			if ($patch['code'] !== 0) {
-				fwrite($err, 'check-js-ticket-leak: git diff не выполнился для ' . $file . "\n");
+				fwrite($err, 'check-js-ticket-leak: git diff failed to run for ' . $file . "\n");
 				return 2;
 			}
 			foreach (explode("\n", $patch['output']) as $line) {
@@ -52,7 +52,7 @@ final class Command implements Runnable
 			}
 		}
 		if ($report !== []) {
-			fwrite($err, "\ncheck-js-ticket-leak: добавленный JS содержит тикет-метку (идентификатор пакета или номер задачи) внутри строки/шаблона — уедет в собранный прод-бандл.\nОбычные // и /* */ комментарии не блокируются (терсер их режет).\nСовпадения:\n" . implode("\n", $report) . "\n");
+			fwrite($err, "\ncheck-js-ticket-leak: added JS contains a ticket marker (package identifier or issue number) inside a string/template — it will end up in the production bundle.\nRegular // and /* */ comments are not blocked (the minifier strips them).\nMatches:\n" . implode("\n", $report) . "\n");
 			return 1;
 		}
 		return 0;

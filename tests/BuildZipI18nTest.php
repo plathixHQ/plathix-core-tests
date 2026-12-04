@@ -9,8 +9,8 @@ use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Шаги переводов и проверки внутри сборки: `i18n-build`, `i18n-copy`, `gate`. WP-CLI — подставной (отдаёт заготовленные
- * `.pot` и JSON), gettext и `zip` — настоящие.
+ * Translation and verification steps inside the build: `i18n-build`, `i18n-copy`, `gate`. WP-CLI is a stub (returns prepared
+ * `.pot` and JSON), while gettext and `zip` are real.
  */
 final class BuildZipI18nTest extends TestCase
 {
@@ -22,7 +22,7 @@ final class BuildZipI18nTest extends TestCase
 	{
 		foreach ([ 'msgmerge', 'msgattrib', 'msgcat' ] as $tool) {
 			if (Process::run([ 'which', $tool ])['code'] !== 0) {
-				self::markTestSkipped('GNU gettext не установлен');
+				self::markTestSkipped('GNU gettext is not installed');
 			}
 		}
 		$this->dir  = sys_get_temp_dir() . '/plx-bzi-' . bin2hex(random_bytes(4));
@@ -69,7 +69,7 @@ final class BuildZipI18nTest extends TestCase
 	private function names(string $out): array
 	{
 		if (preg_match('/^OUT=(.+)$/m', $out, $m) !== 1) {
-			self::fail('в отчёте сборки нет OUT=');
+			self::fail('the build report does not contain OUT=');
 		}
 		$zip = new \ZipArchive();
 		$zip->open($m[1]);
@@ -129,10 +129,10 @@ final class BuildZipI18nTest extends TestCase
 	public function testReleaseRefusesACatalogThatIsNotInSyncWithTheCode(): void
 	{
 		$this->profile([ 'stage', [ 'step' => 'i18n-build' ] ]);
-		file_put_contents($this->tree->root . '/languages/plx-ru_RU.po', "msgid \"\"\nmsgstr \"\"\n\"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Stale\"\nmsgstr \"Старое\"\n");
+		file_put_contents($this->tree->root . '/languages/plx-ru_RU.po', "msgid \"\"\nmsgstr \"\"\n\"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Stale\"\nmsgstr \"Old\"\n");
 		Process::run([ 'git', '-C', $this->tree->root, 'add', 'languages' ]);
 		Process::run([ 'git', '-C', $this->tree->root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'catalog' ]);
-		self::assertSame(0, $this->build('test')[0], 'в test-сборке расхождение каталога не блокирует');
+		self::assertSame(0, $this->build('test')[0], 'a catalog mismatch does not block the test build');
 		sleep(1);
 		[ $rc, , $err ] = $this->build('release');
 		self::assertSame(1, $rc);

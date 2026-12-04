@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Обратный индекс «архив → живой владелец»: фикстурные `spec/_done/`, `gh` подменён заглушкой, отдающей состояния issue
- * из переменной окружения.
+ * Reverse index “archive → live owner”: fixture `spec/_done/` directories, with `gh` replaced by a stub returning issue
+ * states from environment variables.
  */
 final class CheckArchiveOwnerIndexTest extends TestCase
 {
@@ -57,8 +57,8 @@ final class CheckArchiveOwnerIndexTest extends TestCase
 	{
 		[ $rc, $out ] = $this->index([ '--no-github' ]);
 		self::assertSame(0, $rc);
-		self::assertStringContainsString('обратный индекс архивов: 4 ссылок, репозиториев просканировано: 2', $out);
-		self::assertStringContainsString('уникальных заявленных владельцев: 3', $out);
+		self::assertStringContainsString('archive reverse index: 4 references, repositories scanned: 2', $out);
+		self::assertStringContainsString('unique declared owners: 3', $out);
 		self::assertStringContainsString('  org/main#12  state=unknown(--no-github)  refs=2', $out);
 		self::assertStringContainsString('  acme/tools#7  state=unknown(--no-github)  refs=1', $out);
 		self::assertStringContainsString('  org/main#5  state=unknown(--no-github)  refs=1', $out);
@@ -71,15 +71,15 @@ final class CheckArchiveOwnerIndexTest extends TestCase
 	{
 		[ $rc, $out ] = $this->index([]);
 		self::assertSame(0, $rc);
-		self::assertStringContainsString('обратный индекс OK — все 3 заявленных владельцев открыты (4 ссылок)', $out);
+		self::assertStringContainsString('archive reverse index OK — all 3 declared owners are open (4 references)', $out);
 	}
 
 	public function testAClosedOwnerFailsWithEveryArchiveReference(): void
 	{
 		[ $rc, , $err ] = $this->index([ '--quiet' ], [ 'GH_MAIN' => '{"data":{"repository":{"i5":{"number":5,"state":"OPEN"},"i12":{"number":12,"state":"CLOSED"}}}}' ]);
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('архивные остатки под ЗАКРЫТЫМИ владельцами (2 ссылок)', $err);
-		self::assertStringContainsString('org/main#12 CLOSED, архивных ссылок: 2', $err);
+		self::assertStringContainsString('archive remnants under CLOSED owners (2 references)', $err);
+		self::assertStringContainsString('org/main#12 CLOSED, archive references: 2', $err);
 		self::assertStringContainsString('    one/spec/_done/P1/report.md:1', $err);
 		self::assertStringContainsString('    one/spec/_done/P2/notes.md:1', $err);
 		self::assertStringContainsString('ARCHIVE OWNER INDEX FAILED', $err);
@@ -89,12 +89,12 @@ final class CheckArchiveOwnerIndexTest extends TestCase
 	{
 		self::assertSame(2, $this->index([], [ 'GH_FAIL' => '1' ])[0]);
 		self::assertSame(2, $this->index([], [ 'GH_MAIN' => 'not json' ])[0]);
-		self::assertSame(2, CoreBin::run('check-archive-owner-index', [ '--no-github' ])[0], '--repos обязателен');
+		self::assertSame(2, CoreBin::run('check-archive-owner-index', [ '--no-github' ])[0], '--repos is required');
 		self::assertSame(2, CoreBin::run('check-archive-owner-index', [ '--repos', $this->dir . '/none', '--no-github' ])[0]);
-		self::assertSame(2, CoreBin::run('check-archive-owner-index', [ '--repos', $this->dir . '/stub', '--no-github' ])[0], 'нет spec/_done');
+		self::assertSame(2, CoreBin::run('check-archive-owner-index', [ '--repos', $this->dir . '/stub', '--no-github' ])[0], 'spec/_done/ missing in repository');
 		[ $rc, , $err ] = CoreBin::run('check-archive-owner-index', [ '--repos', $this->dir . '/one', '--no-github' ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('без владельца', $err);
+		self::assertStringContainsString('has no owner', $err);
 		self::assertSame(2, CoreBin::run('check-archive-owner-index', [ '--bogus' ])[0]);
 	}
 }

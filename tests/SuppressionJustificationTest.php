@@ -75,6 +75,6 @@ final class SuppressionJustificationTest extends TestCase
 		[ $rc, , $err ] = CommandRunner::run(new SuppressionJustificationCommand(), [ $dir ]);
 		TempTree::remove($dir);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('git diff не выполнен', $err);
+		self::assertStringContainsString('check-suppression-justification: git diff failed', $err);
 	}
 }

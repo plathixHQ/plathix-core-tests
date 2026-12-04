@@ -7,9 +7,10 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * `deploy-instance` (core-bin): установка из файла секретов; метод `scp_unzip` — замена живого плагина с проверкой до
- * замены и откатом. `sshpass` — заглушка: `scp` кладёт архив в каталог «машины», `ssh … sh -s -- args` исполняет пришедший
- * скрипт локально над поддельным `wp_path`; `curl` отвечает кодом из окружения; `unzip`, `perl`, `sh` — настоящие.
+ * `deploy-instance` (core-bin): installation from a secrets file; the `scp_unzip` method replaces the live plugin with a
+ * pre-replacement check and rollback. `sshpass` is a stub: `scp` puts the archive in the “machine” directory, `ssh … sh -s -- args`
+ * executes the received script locally against the fake `wp_path`; `curl` responds with the code from the environment; `unzip`,
+ * `perl`, and `sh` are real.
  */
 final class DeployInstanceTest extends TestCase
 {
@@ -37,7 +38,7 @@ final class DeployInstanceTest extends TestCase
 		$this->stub('curl', "#!/bin/sh\nprintf '%s' \"\${FAKE_HTTP:-200}\"\n");
 		foreach ([ 'unzip', 'sh', 'cat', 'perl', 'mv', 'rm', 'mkdir', 'rmdir', 'sed', 'head', 'cp' ] as $tool) {
 			$path = trim((string) shell_exec('command -v ' . $tool));
-			self::assertNotSame('', $path, $tool . ' нужен тесту');
+			self::assertNotSame('', $path, $tool . ' is required by the test');
 			symlink($path, $this->fake . '/' . $tool);
 		}
 		file_put_contents($this->secrets . '/wp_env_prod', "method=scp_unzip\nurl=https://site.example\nhost=h.example\nuser=u\npass=p=w d\nwp_path={$this->site}\n");
@@ -54,7 +55,7 @@ final class DeployInstanceTest extends TestCase
 		chmod($this->fake . '/' . $name, 0755);
 	}
 
-	/** @param array<string,string> $files путь в архиве → текст */
+	/** @param array<string,string> $files path in the archive → text */
 	private function zip(array $files, string $rel = 'builds/plathix-latest.zip'): string
 	{
 		$path = $this->tree->root . '/' . $rel;
@@ -102,7 +103,7 @@ final class DeployInstanceTest extends TestCase
 			static fn (string $n): string => (string) preg_replace('/\d+$/', '', $n),
 			array_values(array_filter(scandir($this->site . '/wp-content/plugins') ?: [], static fn (string $n): bool => str_starts_with($n, '.plathix')))
 		))));
-		self::assertStringContainsString('scp p=w d', (string) file_get_contents($this->fake . '/log'), 'пароль — значение после первого `=`, с пробелом');
+		self::assertStringContainsString('scp p=w d', (string) file_get_contents($this->fake . '/log'), 'password — value after the first `=`, including the space');
 	}
 
 	public function testABuildWithoutTheMainFileNeverTouchesTheLivePlugin(): void
@@ -111,7 +112,7 @@ final class DeployInstanceTest extends TestCase
 		[ $rc, $out, $err ] = $this->deploy('prod', $zip);
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('PRECHECK_FAILED=main-file', $out);
-		self::assertStringContainsString('живой плагин не тронут', $err);
+		self::assertStringContainsString('the live plugin was not touched.', $err);
 		self::assertSame("<?php // old\n", $this->live());
 	}
 
@@ -121,7 +122,7 @@ final class DeployInstanceTest extends TestCase
 		[ $rc, $out, $err ] = $this->deploy('prod', $zip, [ 'FAKE_HTTP' => '500' ]);
 		self::assertSame(1, $rc);
 		self::assertMatchesRegularExpression('/ROLLBACK=(exchange|rename2)/', $out);
-		self::assertStringContainsString('откачен', $err);
+		self::assertStringContainsString('deployment rolled back to the previous', $err);
 		self::assertSame("<?php // old\n", $this->live());
 	}
 
@@ -135,10 +136,10 @@ final class DeployInstanceTest extends TestCase
 		file_put_contents($this->secrets . '/wp_env_free', "Site acc URL: https://x\n");
 		[ $rc, , $err ] = $this->deploy('free', $zip);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('метод', $err);
+		self::assertStringContainsString('method', $err);
 		[ $rc, , $err ] = $this->deploy('nope', $zip);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('известные:', $err);
+		self::assertStringContainsString('known:', $err);
 		self::assertFileDoesNotExist($this->fake . '/log');
 	}
 

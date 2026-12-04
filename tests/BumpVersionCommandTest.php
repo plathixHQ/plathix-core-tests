@@ -34,7 +34,7 @@ final class BumpVersionCommandTest extends TestCase
 		return $tree;
 	}
 
-	/** @return array<string,string> относительный путь → содержимое всех файлов дерева */
+	/** @return array<string,string> relative path → contents of all tree files */
 	private function snapshot(PluginTree $tree): array
 	{
 		$out = [];
@@ -140,8 +140,8 @@ final class BumpVersionCommandTest extends TestCase
 	}
 
 	/**
-	 * Оригинал молча ничего не менял и писал «updated», когда место замены не нашлось (константы нет, `Stable tag`
-	 * нет): версия расходилась по файлам. Здесь — отказ, и ни один из трёх файлов не тронут.
+	 * The original silently changed nothing and wrote “updated” when no replacement target was found (the constant or
+	 * `Stable tag` was missing): the version diverged across files. Here, the command refuses and none of the three files is touched.
 	 */
 	public function testNothingToReplaceIsRefusedInsteadOfClaimingUpdated(): void
 	{
@@ -184,7 +184,7 @@ final class BumpVersionCommandTest extends TestCase
 		foreach ([ 'plathix.php', 'includes/bootstrap.php', 'readme.txt' ] as $rel) {
 			copy($this->tree->root . '/' . $rel, $stage . '/' . $rel);
 		}
-		self::assertSame(2, CoreBin::run('bump-version', [ $stage, '2.3.4' ])[0], 'в stage нет bin/product-profile.json');
+		self::assertSame(2, CoreBin::run('bump-version', [ $stage, '2.3.4' ])[0], 'bin/product-profile.json is missing in the stage');
 		[ $rc, $out ] = CoreBin::run('bump-version', [ $stage, '2.3.4', '--profile=' . $this->tree->root ]);
 		self::assertSame(0, $rc, $out);
 		self::assertStringContainsString('Stable tag: 2.3.4', (string) file_get_contents($stage . '/readme.txt'));

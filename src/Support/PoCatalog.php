@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Support;
 
 /**
- * Читает каталог переводов `.po` (только чтение, без записи). Строки остаются в записи файла
- * (экранирование `\"`, `\n` не снимается): так их печатает gettext и так их хранят baseline-файлы.
- * Продолжения строк (`"..."` на следующих строках) склеиваются; устаревшие записи (`#~`) пропускаются.
+ * Reads a `.po` translation catalog (read-only, without writing). Strings remain in their file representation
+ * (escaping such as `\"` and `\n` is not removed): this is how gettext prints them and how baseline files store them.
+ * Line continuations (`"..."` on following lines) are joined; obsolete entries (`#~`) are skipped.
  */
 final class PoCatalog
 {
 	/**
-	 * @param list<array{id:string,plural:?string,str:array<int,string>}> $entries записи без заголовка
+	 * @param list<array{id:string,plural:?string,str:array<int,string>}> $entries entries without the header
 	 */
 	private function __construct(public readonly array $entries, public readonly string $header)
 	{
@@ -86,7 +86,7 @@ final class PoCatalog
 		$entries[] = [ 'id' => $cur['id'], 'plural' => $cur['plural'], 'str' => $cur['str'] ];
 	}
 
-	/** Число форм множественного числа из заголовка; null — заголовка `nplurals` нет. */
+	/** Number of plural forms from the header; null if the `nplurals` header is absent. */
 	public function nplurals(): ?int
 	{
 		return preg_match('/nplurals\s*=\s*(\d+)/', $this->header, $m) === 1 ? (int) $m[1] : null;

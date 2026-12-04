@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\ZipComposition\Command;
 
 /**
- * Состав поставки по профилю: запрещённое, роли, обязательное, белый список, пустые JS. ZIP — настоящие архивы.
+ * Delivery composition by profile: blocked paths, roles, required files, allow list, empty JS. ZIPs are real archives.
  */
 final class ZipCompositionCommandTest extends TestCase
 {
@@ -101,7 +101,7 @@ final class ZipCompositionCommandTest extends TestCase
 		[ $rc, $err ] = $this->check($this->with([ 'src/PhpstanRules/Rule.php' => '<?php' ]));
 		self::assertSame(1, $rc);
 		self::assertStringContainsString("has the build/dev-only role 'src/PhpstanRules'", $err);
-		self::assertStringNotContainsString('allow list', $err, 'каталог разрешён, поймала именно роль');
+		self::assertStringNotContainsString('allow list', $err, 'directory is allowed, specifically caught by the role');
 	}
 
 	public function testBuildOnlyPathIsALeak(): void
@@ -148,7 +148,7 @@ final class ZipCompositionCommandTest extends TestCase
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('EMPTY ASSETS', $err);
 		$this->profile([ 'assets_js_required' => false ]);
-		self::assertSame(0, $this->check($this->zip($files))[0], 'без требования отсутствие JS допустимо');
+		self::assertSame(0, $this->check($this->zip($files))[0], 'missing JS is allowed when not required');
 	}
 
 	public function testEntriesOutsideThePluginDirectoryAreALeak(): void

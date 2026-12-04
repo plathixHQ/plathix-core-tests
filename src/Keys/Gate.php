@@ -8,9 +8,9 @@ use Plathix\DevBin\Support\PluginContext;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Ключи transient и кэша `plathix_*` не пишутся литералом в вызов и не присваиваются переменной мимо
- * владельца ключей. Шаблон 1 действует всегда; шаблон 2 — только если у репозитория есть владелец ключей
- * (у PRO его нет, и второго создавать ради гейта не нужно).
+ * Transient and cache keys `plathix_*` are not written as literals in calls or assigned to variables outside
+ * the key owner. Pattern 1 always applies; pattern 2 applies only if the repository has a key owner
+ * (PRO does not have one, and there is no need to create a second one just for the gate).
  */
 final class Gate
 {
@@ -21,8 +21,8 @@ final class Gate
 	public const SKIP = [ 'vendor', 'node_modules', 'assets', 'tests/PhpstanRules/fixtures' ];
 
 	/**
-	 * @return list<string> строки находок «путь:строка:текст»; пустой список — чисто
-	 * @throws \RuntimeException проверку честно не выполнить (нет пути, нечитаемый файл)
+	 * @return list<string> finding lines in the form "path:line:text"; an empty list means clean
+	 * @throws \RuntimeException the check cannot be performed reliably (missing path, unreadable file)
 	 */
 	public function findCalls(PluginContext $ctx): array
 	{
@@ -50,14 +50,14 @@ final class Gate
 		$paths = [ 'src', 'tests', 'uninstall.php', $ctx->mainFile() ];
 		foreach ($paths as $rel) {
 			if (! file_exists($ctx->root . '/' . $rel)) {
-				throw new \RuntimeException('нет пути ' . $rel . ' в ' . $ctx->root);
+				throw new \RuntimeException('missing path ' . $rel . ' in ' . $ctx->root);
 			}
 		}
 		$rows = [];
 		foreach (TreeFiles::list($ctx->root, $paths, $skip) as $rel) {
 			$text = @file_get_contents($ctx->root . '/' . $rel);
 			if ($text === false) {
-				throw new \RuntimeException('не прочитать ' . $rel);
+				throw new \RuntimeException('cannot read ' . $rel);
 			}
 			if (str_contains($text, "\0")) {
 				continue;
