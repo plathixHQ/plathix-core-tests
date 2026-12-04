@@ -1,13 +1,25 @@
 #!/usr/bin/env php
 <?php
 /**
- * Plathix core-tests check: мутационная приёмка «строка нужна Free сейчас».
+ * Plathix core-tests check: mutation acceptance “the line is needed Free now”.
  *
- * Usage: mutate-engine <free-root> --scope changed|pro-called|all [options] — подробности в шапке src/MutateEngine/engine.php.
+ * Usage: mutate-engine <free-root> --scope changed|pro-called|all [options] — see the header of src/MutateEngine/Command.php for details.
  *
  * @package Plathix\DevBin
  */
 
 declare(strict_types=1);
 
-require dirname( __DIR__ ) . '/src/MutateEngine/engine.php';
+$autoload = array(
+	dirname( __DIR__ ) . '/vendor/autoload.php',
+	dirname( __DIR__, 3 ) . '/autoload.php',
+);
+foreach ( $autoload as $file ) {
+	if ( is_file( $file ) ) {
+		require $file;
+		break;
+	}
+}
+
+$arguments = array_slice( $argv, 1 );
+exit( ( new \Plathix\DevBin\MutateEngine\Command() )->run( array_values( $arguments ), STDOUT, STDERR ) );

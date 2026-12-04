@@ -506,11 +506,14 @@ PHP;
 
 	public function testDiversionSurvivedIsNotAViolationIsNoticed(): void
 	{
-		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/engine.php');
-		$mutated = preg_replace('/^\$code = \$survived > 0 \? EXIT_SURVIVED : EXIT_OK; \/\/ MUT-EXIT.*$/m', '$code = EXIT_OK;', $text, -1, $count);
-		self::assertGreaterThanOrEqual(1, $count, 'TEST BROKEN: диверсия D-MUT10 не применилась');
+		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/Command.php');
+		$mutated = preg_replace('/^(\t\t\$code\s+= )\$survived > 0 \? self::EXIT_SURVIVED : self::EXIT_OK; \/\/ MUT-EXIT.*$/m', '$1self::EXIT_OK;', $text, -1, $count);
+		self::assertSame(1, $count, 'TEST BROKEN: диверсия D-MUT10 не применилась');
+		// Мутантный Command подключается раньше настоящего: остальные классы движка берутся из автозагрузки пакета.
+		$mutantFile = self::$work . '/MutantCommand.php';
+		file_put_contents($mutantFile, (string) $mutated);
 		$mutant = self::$work . '/mutant-engine.php';
-		file_put_contents($mutant, (string) $mutated);
+		file_put_contents($mutant, "<?php\nrequire " . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ";\nrequire " . var_export($mutantFile, true) . ";\nexit((new \\Plathix\\DevBin\\MutateEngine\\Command())->run(array_slice(\$argv, 1), STDOUT, STDERR));\n");
 		$this->fns('Fix\Core\Calc::sign');
 		[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt');
 		self::assertSame(0, $rc, 'без «SURVIVED = нарушение» код 0 — проверка 1 краснеет на такой диверсии');
