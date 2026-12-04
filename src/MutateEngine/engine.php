@@ -1,6 +1,6 @@
 <?php
 /**
- * mutate-engine — Т10 sybered/plathix#1616: приёмка «строка нужна Free сейчас»
+ * mutate-engine — Т10: приёмка «строка нужна Free сейчас»
  * (standards/free-pro-boundary-standard.md §1).
  *
  * Для каждой функции движка Free в КОПИИ дерева применяет по одной мутации и гоняет тесты Free.
