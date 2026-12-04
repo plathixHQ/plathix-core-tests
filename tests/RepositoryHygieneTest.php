@@ -38,6 +38,10 @@ final class RepositoryHygieneTest extends TestCase
 				continue;
 			}
 			$path = $dir . '/' . $name;
+			// The publication profile and the sanitizer rules name the internal markers on purpose; they never ship (bin/ is assembled separately).
+			if ($prefix === 'bin/' && str_starts_with($name, 'publish-') && str_ends_with($name, '.json')) {
+				continue;
+			}
 			if (is_dir($path)) {
 				array_push($out, ...self::files($path, $prefix . $name . '/'));
 			} else {
