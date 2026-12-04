@@ -53,7 +53,8 @@
 		"bin/verify-token-equivalence",
 		"bin/verify-phpcs-ignore-scoper-safety",
 		"bin/check-tree-sweep",
-		"bin/verify-snapshot-composition"
+		"bin/verify-snapshot-composition",
+		"bin/mutate-engine"
 	],
 	"config": {
 		"optimize-autoloader": true,

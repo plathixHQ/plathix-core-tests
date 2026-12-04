@@ -1,0 +1,13 @@
+#!/usr/bin/env php
+<?php
+/**
+ * Plathix core-tests check: мутационная приёмка «строка нужна Free сейчас» (sybered/plathix#1616).
+ *
+ * Usage: mutate-engine <free-root> --scope changed|pro-called|all [options] — подробности в шапке src/MutateEngine/engine.php.
+ *
+ * @package Plathix\DevBin
+ */
+
+declare(strict_types=1);
+
+require dirname( __DIR__ ) . '/src/MutateEngine/engine.php';
