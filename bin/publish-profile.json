@@ -2,7 +2,6 @@
   "snapshot_paths": [
     "src",
     "composer.json",
-    "composer.lock",
     "phpstan.neon",
     "phpunit.xml.dist",
     "README.md",
