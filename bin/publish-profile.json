@@ -19,7 +19,11 @@
     "vendor": "installed by composer, not shipped as source",
     ".phpunit.cache": "local test runner cache"
   },
-  "exclude_paths": [],
+  "exclude_paths": [
+    "tests/TreeSweepCommandTest.php",
+    "tests/JsChecksTest.php",
+    "tests/ZipContentCommandTest.php"
+  ],
   "as_is_globs": [
     "*/__tests__/*",
     "*/__mocks__/*",
