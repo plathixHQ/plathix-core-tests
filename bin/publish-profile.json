@@ -43,7 +43,27 @@
     ".cursor",
     ".github/copilot-instructions.md"
   ],
-  "sweep_keep": {},
+  "sweep_keep": {
+    "tests/TreeSweepCommandTest.php": [
+      "\t\t$this->put('b.txt', \"Тайна\\n\");",
+      "\t\tself::assertStringContainsString('b.txt:1:Тайна', $err);"
+    ],
+    "tests/JsChecksTest.php": [
+      "\t\t\t'NO_DEP'               => [ '--base-url', 'http://127.0.0.1:1' ],"
+    ],
+    "tests/ZipContentCommandTest.php": [
+      "\t\t[ $rc, $err ] = $this->check([ 'src/a.php' => \"<?php\\n// line two\\n// Generated with CLAUDE help\\n\" ]);",
+      "\t\tforeach ([ 'anthropic', 'ChatGPT', 'Copilot', 'codex' ] as $name) {",
+      "\t\t\t'vendor/pkg/a.php'  => 'claude ' . implode('.', [ 10, 0, 0, 1 ]),",
+      "\t\t\t'assets/app.min.js' => 'codex ' . implode('.', [ 192, 168, 0, 1 ]),",
+      "\t\t\t'assets/app.js.map' => 'copilot',",
+      "\t\t\t'languages/x.mo'    => 'anthropic',",
+      "\t\t\t'static/blob.bin'   => \"claude\\0binary\","
+    ],
+    "src/ZipContent/Command.php": [
+      "\tprivate const AI_TOOLING = '/claude|anthropic|chatgpt|copilot|codex/i';"
+    ]
+  },
   "public_url": "https://github.com/plathixHQ/plathix-core-tests.git",
   "committer": {
     "name": "Plathix Publish Bot",
