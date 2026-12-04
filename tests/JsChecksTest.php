@@ -7,7 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * JS/CSS-проверки core-bin, перенесённые из Canon (зона стилей, сироты CSS, WCAG-контраст по манифесту, пропуски e2e):
+ * JS/CSS-проверки core-bin, перенесённые из Canon (зона стилей, сироты CSS, WCAG-контраст по манифесту и долг литералов,
+ * покрытие JS, владение разметкой admin-ui, пропуски e2e, CLI runtime-скана контраста):
  * на чистом дереве — зелёные, на подсаженном нарушении — красные с названием места. Корень продукта — рабочий каталог.
  */
 final class JsChecksTest extends TestCase
@@ -86,5 +87,54 @@ final class JsChecksTest extends TestCase
 		$this->tree->put('bad.json', '{');
 		self::assertSame(1, $this->check('check-e2e-skipped-count', 'bad.json', '--baseline', '0')[0]);
 		self::assertSame(1, $this->check('check-e2e-skipped-count', 'report.json', '--baseline', 'x')[0]);
+	}
+
+	public function testARuntimeJsFileUnreachableFromTheEntriesIsRed(): void
+	{
+		[ $rc, , $err ] = $this->check('check-js-coverage');
+		self::assertSame(0, $rc, $err);
+		$this->tree->put('resources/js/lost.js', "export const lost = 1;\n");
+		[ $rc, $out, $err ] = $this->check('check-js-coverage');
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('lost.js', $out . $err);
+		$this->tree->put('resources/js/app.js', "import '../css/app.css';\nimport './lost.js';\ndocument.body.classList.add('plathix-card');\n");
+		self::assertSame(0, $this->check('check-js-coverage')[0], 'подключённый файл покрыт');
+	}
+
+	public function testLiteralColorsAboveTheBaselineAreRed(): void
+	{
+		self::assertSame(0, $this->check('check-css-contrast-debt', '--baseline', '1')[0]);
+		[ $rc, $out, $err ] = $this->check('check-css-contrast-debt', '--baseline', '0');
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('resources/css/app.css', $out . $err);
+		self::assertSame(1, $this->check('check-css-contrast-debt')[0], 'без порога — не чисто');
+	}
+
+	public function testAnAdminUiSelectorMissingFromTheMarkupIsRedAndNamed(): void
+	{
+		$this->tree->put('resources/js/admin-ui/panel.js', "document.getElementById('plathix-nowhere');\n");
+		[ $rc, $out, $err ] = $this->check('check-admin-ui-markup-ownership');
+		self::assertSame(1, $rc);
+		self::assertStringContainsString('plathix-nowhere', $out . $err);
+		$this->tree->put('views/panel.php', "<div id=\"plathix-nowhere\"></div>\n");
+		[ $rc, , $err ] = $this->check('check-admin-ui-markup-ownership');
+		self::assertSame(0, $rc, $err);
+	}
+
+	public function testTheRuntimeContrastScanRefusesBadArgumentsAndAMissingBrowserExplicitly(): void
+	{
+		self::assertSame(0, $this->check('wcag-contrast-scan', '--help')[0]);
+		foreach ([
+			'base-url is required' => [],
+			'not a valid URL'      => [ '--base-url', 'not a url' ],
+			'must be http'         => [ '--base-url', 'file:///etc/passwd' ],
+			'mutually exclusive'   => [ '--base-url', 'http://localhost:8888', '--login', '--auth-state', '/tmp/x.json' ],
+			'NO_DEP'               => [ '--base-url', 'http://127.0.0.1:1' ],
+		] as $message => $args) {
+			[ $rc, $out, $err ] = $this->check('wcag-contrast-scan', ...$args);
+			self::assertNotSame(0, $rc, $message);
+			self::assertStringContainsString($message, $out . $err);
+			self::assertStringNotContainsString('at Object.<anonymous>', $out . $err, 'сообщение, а не стек');
+		}
 	}
 }
