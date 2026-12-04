@@ -7,9 +7,9 @@ namespace Plathix\DevBin\RouteMarker;
 use Plathix\DevBin\Runnable;
 
 /**
- * CLI `check-route-marker` (замена `check-route-marker.sh`): читает тело issue из stdin и проверяет, что в нём есть
- * один из трёх route-маркеров (`Root-Cause-Ref: #N`, `Distinct-Root-Cause-Evidence: …`, `New-Root-Cause: true`) целой строкой.
- * Выход: 0 — маркер найден; 1 — не найден.
+ * CLI `check-route-marker` (replacement for `check-route-marker.sh`): reads the issue body from stdin and checks that it contains
+ * one of three route markers (`Root-Cause-Ref: #N`, `Distinct-Root-Cause-Evidence: …`, `New-Root-Cause: true`) on a line by itself.
+ * Exit: 0 — marker found; 1 — not found.
  */
 final class Command implements Runnable
 {

@@ -9,8 +9,8 @@ use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Генератор переводов (`core-bin`, JS на node). WP-CLI подменён исполняемой заглушкой (она отдаёт заранее заготовленные `.pot` и JSON),
- * gettext — настоящий: проверяется логика генератора и канон каталога, а не WP-CLI.
+ * Translation generator (`core-bin`, JS on node). WP-CLI is replaced with an executable stub (it returns pre-prepared `.pot` and JSON),
+ * gettext is real: the generator logic and catalog canonical form are tested, not WP-CLI.
  */
 final class I18nBuildCommandTest extends TestCase
 {
@@ -22,7 +22,7 @@ final class I18nBuildCommandTest extends TestCase
 	{
 		foreach ([ 'msgmerge', 'msgattrib', 'msgcat' ] as $tool) {
 			if (Process::run([ 'which', $tool ])['code'] !== 0) {
-				self::markTestSkipped('GNU gettext не установлен');
+				self::markTestSkipped('GNU gettext is not installed');
 			}
 		}
 		$this->dir  = sys_get_temp_dir() . '/plx-i18nb-' . bin2hex(random_bytes(4));
@@ -101,10 +101,10 @@ PHP);
 	{
 		$this->writeCatalog();
 		$po = (string) file_get_contents($this->po());
-		file_put_contents($this->po(), str_replace('msgid "Apple"' . "\n" . 'msgstr ""', 'msgid "Apple"' . "\n" . 'msgstr "Яблоко"', $po) . "\nmsgid \"Stale\"\nmsgstr \"Старое\"\n");
+		file_put_contents($this->po(), str_replace('msgid "Apple"' . "\n" . 'msgstr ""', 'msgid "Apple"' . "\n" . 'msgstr "Apple"', $po) . "\nmsgid \"Stale\"\nmsgstr \"Old\"\n");
 		$this->gate([ $this->repo ]);
 		$after = (string) file_get_contents($this->po());
-		self::assertStringContainsString('msgstr "Яблоко"', $after);
+		self::assertStringContainsString('msgstr "Apple"', $after);
 		self::assertStringNotContainsString('Stale', $after);
 	}
 
@@ -153,7 +153,7 @@ PHP);
 
 	private function fakeJson(string $name, string $source, bool $header = true): void
 	{
-		$messages = [ 'Apple' => [ null, 'Яблоко' ] ];
+		$messages = [ 'Apple' => [ null, 'Apple' ] ];
 		if ($header) {
 			$messages[''] = [ 'domain' => 'messages', 'lang' => 'ru_RU' ];
 		}
@@ -177,8 +177,8 @@ PHP);
 		self::assertStringContainsString('I18N_FILES', $stdout);
 		$data = json_decode((string) file_get_contents($target), true);
 		self::assertSame('assets/js/app.js', $data['source']);
-		self::assertSame([ null, 'Яблоко' ], $data['locale_data']['messages']['Apple']);
-		self::assertStringContainsString('"Apple":[null,"Яблоко"]', (string) file_get_contents($target));
+		self::assertSame([ null, 'Apple' ], $data['locale_data']['messages']['Apple']);
+		self::assertStringContainsString('"Apple":[null,"Apple"]', (string) file_get_contents($target));
 	}
 
 	public function testBuildRefusesJsonOfASourceNoBundleCovers(): void

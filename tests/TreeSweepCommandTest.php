@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\TreeSweep\Command;
 
 /**
- * Проверка дерева по классам шаблонов. Шаблоны — данные вызывающего; здесь — нейтральные образцы. Каждый тест держит пару:
- * нарушающий пример краснеет, чистый — зелёный; сбой поиска или пустые данные — «судить нельзя», а не «чисто».
+ * Check the tree by pattern classes. Patterns are caller-provided data; here they are neutral samples. Each test keeps a pair:
+ * a violating example turns red, a clean one turns green; a search failure or empty data means “cannot judge,” not “clean.”
  */
 final class TreeSweepCommandTest extends TestCase
 {
@@ -131,7 +131,7 @@ final class TreeSweepCommandTest extends TestCase
 	public function testCaseAndHiddenAndIgnoredFilesFollowTheFlags(): void
 	{
 		$this->put('.hidden.txt', "SECRET-1\n");
-		// `.ignore`, не `.gitignore`: дерево — не git-репозиторий, а `.gitignore` rg читает только внутри репозитория.
+		// `.ignore`, not `.gitignore`: the tree is not a git repository, and `rg` reads `.gitignore` only inside a repository.
 		$this->put('.ignore', "ignored.txt\n");
 		$this->put('ignored.txt', "SECRET-2\n");
 		$this->put('upper.txt', "secret-3\n");

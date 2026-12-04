@@ -9,8 +9,8 @@ use Plathix\DevBin\PhpcsIgnoreScoper\Command;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Подавления phpcs должны пережить репринт php-scoper. Репозиторий и вырезатель настоящие; php-scoper — подставной,
- * в трёх вариантах: сохраняет код, теряет подавления, сдвигает подавление на другую строку.
+ * PHPCS suppressions must survive the php-scoper reprint. The repository and stripper are real; php-scoper is fake,
+ * in three variants: preserves code, loses suppressions, shifts a suppression to another line.
  */
 final class PhpcsIgnoreScoperCommandTest extends TestCase
 {
@@ -66,7 +66,7 @@ final class PhpcsIgnoreScoperCommandTest extends TestCase
 		self::assertSame(0, $rc);
 		self::assertStringContainsString('OK (--fast)', $out);
 		$this->tree->put('src/C.php', "<?php\n\$x = 1; // phpcs:ignore A.B\n");
-		self::assertSame(0, $this->gate([ '--fast', $this->tree->root . '/src/A.php' ])[0], 'проверяются только названные файлы');
+		self::assertSame(0, $this->gate([ '--fast', $this->tree->root . '/src/A.php' ])[0], 'only named files are checked');
 		self::assertSame(1, $this->gate([ '--fast', $this->tree->root . '/src/C.php' ])[0]);
 	}
 
@@ -105,7 +105,7 @@ final class PhpcsIgnoreScoperCommandTest extends TestCase
 		$this->scoper("sed -i '/phpcs:ignore/d' A.php");
 		[ $rc, , $err ] = $this->gate([ '--full' ]);
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('src/A.php: было 1, стало 0 (потеряно 1)', $err);
+		self::assertStringContainsString('src/A.php: was 1, became 0 (lost 1)', $err);
 	}
 
 	public function testFullFindsASuppressionThatMovedToOtherCode(): void
@@ -113,14 +113,14 @@ final class PhpcsIgnoreScoperCommandTest extends TestCase
 		$this->scoper("sed -i '/phpcs:ignore/d' A.php && sed -i 's/^\\\$b = bar();/\\/\\/ phpcs:ignore Foo.Bar\\n\\\$b = bar();/' A.php");
 		[ $rc, , $err ] = $this->gate([ '--full' ]);
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('phpcs:ignore привязан к другому коду после репринта', $err);
+		self::assertStringContainsString('phpcs:ignore is tied to different code after reprint', $err);
 	}
 
 	public function testFullWithoutScoperBinaryCannotBeChecked(): void
 	{
 		[ $rc, , $err ] = $this->gate([ '--full' ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('нужны tools/vendor/bin/php-scoper', $err);
+		self::assertStringContainsString('comparing src requires tools/vendor/bin/php-scoper', $err);
 	}
 
 	public function testBadArgumentsAreRefused(): void

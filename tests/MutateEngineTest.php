@@ -8,13 +8,13 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Мутационная приёмка `mutate-engine` (Т10).
+ * Mutation acceptance for `mutate-engine` (T10).
  *
- * Фикстура-движок с намеренно «лишними» строками: ветка, которой не пользуется ни один тест, и параметр, который тесты не
- * читают, обязаны дать SURVIVED (код 1); плотно покрытая функция — все мутации CAUGHT (код 0). Отказ зависимости, неверные
- * аргументы и красная база — код 2 (отличается от нарушения 1). Диверсия D-MUT10: из копии движка вырезано «SURVIVED = нарушение»,
- * тест обязан это заметить. Корень Free — PLX_FREE_ROOT или соседний каталог `Free`; без его vendor (php-parser, phpunit) тест
- * пропускается явно.
+ * The fixture engine has intentionally “extra” lines: a branch unused by any test and a parameter the tests do not
+ * read must yield SURVIVED (code 1); a densely covered function must have all mutations CAUGHT (code 0). A dependency
+ * failure, invalid arguments, and a red baseline yield code 2 (distinct from violation 1). Diversion D-MUT10 removes
+ * “SURVIVED = violation” from a copy of the engine, and the test must notice. The Free root is PLX_FREE_ROOT or the
+ * neighboring `Free` directory; without its vendor (php-parser, phpunit), the test is explicitly skipped.
  */
 final class MutateEngineTest extends TestCase
 {
@@ -189,7 +189,7 @@ final class FormsTest extends TestCase
 
 PHP;
 
-	private const KNOWN_RED = "<?php\nuse PHPUnit\\Framework\\TestCase;\nfinal class KnownRedTest extends TestCase { public function testKnownRed(): void { \$this->fail(\"известный красный\"); } }\n";
+	private const KNOWN_RED = "<?php\nuse PHPUnit\\Framework\\TestCase;\nfinal class KnownRedTest extends TestCase { public function testKnownRed(): void { \$this->fail(\"known red\"); } }\n";
 
 	private static string $work;
 	private static string $fx;
@@ -201,7 +201,7 @@ PHP;
 		$env        = getenv('PLX_FREE_ROOT');
 		self::$free = is_string($env) && $env !== '' ? $env : dirname(__DIR__, 2) . '/Free';
 		if (! is_file(self::$free . '/vendor/autoload.php') || ! is_file(self::$free . '/vendor/bin/phpunit')) {
-			self::markTestSkipped('нет vendor/ Free (php-parser, phpunit) — не plugin-контекст, тест не исполнить');
+			self::markTestSkipped('Free vendor/ missing (php-parser, phpunit) — not a plugin context; cannot run test');
 		}
 		self::$work = sys_get_temp_dir() . '/plx-test-mutate-' . bin2hex(random_bytes(4));
 		self::$fx   = self::$work . '/fx';
@@ -300,7 +300,7 @@ PHP;
 		$text = $this->text($this->tsv('loose.tsv'));
 		foreach ([ '/Calc::sign\tbranch\t.*SURVIVED/', '/Calc::sign\tparam\t.*SURVIVED/', '/Calc::pair\tfield\t.*unused.*SURVIVED/',
 			'/Calc::sign\tbody\t.*CAUGHT/', '/Calc::pair\tbody\t.*CAUGHT/', "/Calc::pair\tfield\t.*'a'.*CAUGHT/" ] as $pattern) {
-			self::assertMatchesRegularExpression($pattern, $text, 'нет строки ' . $pattern);
+			self::assertMatchesRegularExpression($pattern, $text, 'missing row ' . $pattern);
 		}
 	}
 
@@ -313,7 +313,7 @@ PHP;
 		$base = [ '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt' ];
 		[ $rc, $out ] = $this->engineEnv([ 'GITHUB_STEP_SUMMARY' => $summary ], $bin, self::$fx, ...$base, ...[ '--json', self::$work . '/res.json' ]);
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('РЕЗУЛЬТАТ rc=1 причина: выжило ', $out);
+		self::assertStringContainsString('mutate-engine: RESULT rc=1 reason: ', $out);
 		$data = json_decode((string) file_get_contents(self::$work . '/res.json'), true);
 		self::assertIsArray($data);
 		self::assertSame(1, $data['rc']);
@@ -322,17 +322,17 @@ PHP;
 		self::assertArrayHasKey('minutes', $data);
 		self::assertArrayHasKey('result', $data['rows'][0]);
 		$text = (string) file_get_contents($summary);
-		foreach ([ 'Т10 мутационная приёмка: КРАСНЫЙ', 'Выжившие мутации', 'Calc::sign' ] as $needle) {
+		foreach ([ '### T10 mutation acceptance: RED', '**Surviving mutations**', 'Calc::sign' ] as $needle) {
 			self::assertStringContainsString($needle, $text);
 		}
 		file_put_contents($summary, '');
 		[ $rc, $out ] = $this->engineEnv([ 'GITHUB_STEP_SUMMARY' => $summary ], $bin, self::$fx, ...$base, ...[ '--mode', 'report' ]);
 		self::assertSame(0, $rc);
-		self::assertStringContainsString('РЕЗУЛЬТАТ rc=0 причина: ОТЧЁТ: выжило ', $out);
-		self::assertStringContainsString('ОТЧЁТ (не блокирует)', (string) file_get_contents($summary));
+		self::assertStringContainsString('mutate-engine: RESULT rc=0 reason: REPORT: ', $out);
+		self::assertStringContainsString('REPORT (non-blocking)', (string) file_get_contents($summary));
 		[ $rc, $out ] = $this->engineEnv([ 'GITHUB_STEP_SUMMARY' => $summary ], $bin, self::$fx, '--scope', 'pro-called');
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('РЕЗУЛЬТАТ rc=2 причина:', $out);
+		self::assertStringContainsString('mutate-engine: RESULT rc=2 reason:', $out);
 		self::assertSame(2, $this->engineHere('--scope', 'all', '--mode', 'bogus')[0]);
 	}
 
@@ -351,11 +351,11 @@ PHP;
 		};
 		$branch = $pick('branch');
 		$param  = $pick('param');
-		self::assertTrue($branch !== null && $param !== null, 'нет строк выживших в loose.tsv');
+		self::assertTrue($branch !== null && $param !== null, 'no surviving rows in loose.tsv');
 		$sign = 'Fix\\Core\\Calc::sign';
 		$both = [
-			[ 'function' => $sign, 'line' => (int) $branch[3], 'mutation' => 'branch', 'reason' => 'эквивалентный: ветка недостижима', 'approved_by' => 'тест' ],
-			[ 'function' => $sign, 'line' => (int) $param[3], 'mutation' => 'param', 'detail' => $param[4], 'reason' => 'эквивалентный: значение по умолчанию совпадает', 'approved_by' => 'тест' ],
+			[ 'function' => $sign, 'line' => (int) $branch[3], 'mutation' => 'branch', 'reason' => 'equivalent: branch unreachable', 'approved_by' => 'test' ],
+			[ 'function' => $sign, 'line' => (int) $param[3], 'mutation' => 'param', 'detail' => $param[4], 'reason' => 'equivalent: default value matches', 'approved_by' => 'test' ],
 		];
 		file_put_contents(self::$work . '/ex-all.json', (string) json_encode($both));
 		$summary = self::$work . '/ex-summary.md';
@@ -368,21 +368,21 @@ PHP;
 			'--exclusions', self::$work . '/ex-all.json', '--json', self::$work . '/ex.json'
 		);
 		self::assertSame(0, $rc, substr($out, 0, 600));
-		self::assertStringContainsString('исключено=2', $out);
-		self::assertStringContainsString('исключено по закрытому списку: 2', $out);
+		self::assertStringContainsString('excluded=2', $out);
+		self::assertStringContainsString('excluded by closed list: 2', $out);
 		$text = (string) file_get_contents($summary);
-		self::assertStringContainsString('Исключено по закрытому списку', $text);
-		self::assertStringContainsString('эквивалентный: ветка недостижима', $text);
+		self::assertStringContainsString('**Excluded by closed list**', $text);
+		self::assertStringContainsString('equivalent: branch unreachable', $text);
 		$data = json_decode((string) file_get_contents(self::$work . '/ex.json'), true);
 		self::assertIsArray($data);
 		self::assertSame([ 2, 0 ], [ $data['excluded'], $data['survived'] ]);
 		file_put_contents(self::$work . '/ex-one.json', (string) json_encode([ $both[0] ]));
-		self::assertSame(1, $this->proCalled('--exclusions', self::$work . '/ex-one.json')[0], 'неисключённый выживший обязан краснить');
-		file_put_contents(self::$work . '/ex-stale.json', (string) json_encode([ [ 'function' => $sign, 'line' => 9999, 'mutation' => 'branch', 'reason' => 'эквивалентный', 'approved_by' => 'тест' ] ]));
+		self::assertSame(1, $this->proCalled('--exclusions', self::$work . '/ex-one.json')[0], 'a non-excluded survivor must make the result red');
+		file_put_contents(self::$work . '/ex-stale.json', (string) json_encode([ [ 'function' => $sign, 'line' => 9999, 'mutation' => 'branch', 'reason' => 'equivalent', 'approved_by' => 'test' ] ]));
 		[ $rc, $out ] = $this->proCalled('--exclusions', self::$work . '/ex-stale.json');
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('устарела', $out);
-		file_put_contents(self::$work . '/ex-noreason.json', (string) json_encode([ [ 'function' => $sign, 'line' => (int) $branch[3], 'mutation' => 'branch', 'approved_by' => 'тест' ] ]));
+		self::assertStringContainsString('is stale', $out);
+		file_put_contents(self::$work . '/ex-noreason.json', (string) json_encode([ [ 'function' => $sign, 'line' => (int) $branch[3], 'mutation' => 'branch', 'approved_by' => 'test' ] ]));
 		self::assertSame(2, $this->proCalled('--exclusions', self::$work . '/ex-noreason.json')[0]);
 	}
 
@@ -402,25 +402,25 @@ PHP;
 		[ $rc, $out ] = $this->proCalled('--select', 'deps', '--out', self::$work . '/sel.tsv');
 		$text = $this->text($this->tsv('sel.tsv'));
 		self::assertSame(1, $rc, substr($out, 0, 800));
-		self::assertStringContainsString('select Calc → 1 тест-файлов', $out);
+		self::assertStringContainsString('mutate-engine: select Calc → 1 test files', $out);
 		self::assertMatchesRegularExpression('/Calc::sign\tbranch\t.*SURVIVED/', $text);
 		self::assertMatchesRegularExpression('/Calc::tight\tbody\t.*CAUGHT/', $text);
 	}
 
 	public function testCannotWorkExitsTwo(): void
 	{
-		self::assertSame(2, $this->engineHere('--scope', 'pro-called')[0], 'pro-called без --functions');
-		self::assertSame(2, $this->engineHere('--scope', 'bogus')[0], 'неверный scope');
+		self::assertSame(2, $this->engineHere('--scope', 'pro-called')[0], 'pro-called without --functions');
+		self::assertSame(2, $this->engineHere('--scope', 'bogus')[0], 'invalid scope');
 		$nodep = self::$work . '/nodep';
 		if (! is_dir($nodep)) {
 			mkdir($nodep, 0700);
 		}
-		self::assertSame(2, $this->engine(dirname(__DIR__) . '/bin/mutate-engine', $nodep, '--scope', 'all')[0], 'нет vendor/php-parser (NO_DEP)');
+		self::assertSame(2, $this->engine(dirname(__DIR__) . '/bin/mutate-engine', $nodep, '--scope', 'all')[0], 'vendor/php-parser missing (NO_DEP)');
 		$this->fns('Fix\Core\Calc::nonexistent');
-		self::assertSame(2, $this->proCalled()[0], 'функция из списка не найдена');
+		self::assertSame(2, $this->proCalled()[0], 'function from the list was not found');
 		file_put_contents(self::$fx . '/tests/bootstrap.php', "<?php\nthrow new Exception(\"x\");\n");
 		$this->fns('Fix\Core\Calc::tight');
-		self::assertSame(2, $this->proCalled()[0], 'красная база — 2, не «всё поймано»');
+		self::assertSame(2, $this->proCalled()[0], 'red baseline — 2, not “all caught”');
 	}
 
 	public function testChangedScopePicksOnlyTheChangedFunction(): void
@@ -466,7 +466,7 @@ PHP;
 			}
 			return false;
 		};
-		self::assertSame(3, $cnt('matchForm', 'branch'), 'match: по мутанту на каждую руку');
+		self::assertSame(3, $cnt('matchForm', 'branch'), 'match: one mutation per arm');
 		self::assertSame(1, $cnt('staticClosure', 'branch'));
 		self::assertSame(4, $cnt('nested', 'branch'));
 		self::assertSame(3, $cnt('defaults', 'param'));
@@ -477,7 +477,7 @@ PHP;
 		self::assertSame(2, $cnt('other', 'branch'));
 		self::assertSame(2, $cnt('shortCircuit', 'branch'));
 		self::assertSame(1, $cnt('coalesceAssign', 'branch'));
-		self::assertTrue($has('arrays', 'field', "поле 'c' удалён") && $has('arrays', 'field', 'элемент списка удалён'));
+		self::assertTrue($has('arrays', 'field', "field 'c' removed") && $has('arrays', 'field', 'list element removed'));
 		self::assertSame(1, $cnt('braceless', 'branch'));
 		$this->fns(...array_map(static fn (string $n): string => 'Fix\Core\Forms::' . $n, [ 'other', 'shortCircuit', 'coalesceAssign', 'nullsafe', 'braceless', 'matchForm', 'nested', 'defaults', 'arrays', 'staticClosure' ]));
 		file_put_contents(self::$fx . '/tests/FormsTest.php', self::FORMS_TEST);
@@ -485,55 +485,55 @@ PHP;
 		$rows = $this->tsv('forms.tsv');
 		self::assertLessThanOrEqual(1, $frc, substr($out, 0, 1500));
 		foreach ($rows as $r) {
-			self::assertNotContains('INVALID', $r, 'есть INVALID: мутант с синтаксической ошибкой');
+			self::assertNotContains('INVALID', $r, 'INVALID present: mutant with a syntax error');
 		}
 		self::assertTrue($this->verdict($rows, 'Forms::other', 'branch', 'case 1', 'CAUGHT') && $this->verdict($rows, 'Forms::other', 'branch', 'default', 'SURVIVED'));
-		self::assertTrue($this->verdict($rows, 'Forms::shortCircuit', 'branch', 'только правая', 'SURVIVED') && $this->verdict($rows, 'Forms::shortCircuit', 'branch', 'только левая', 'CAUGHT'));
+		self::assertTrue($this->verdict($rows, 'Forms::shortCircuit', 'branch', 'right side only', 'SURVIVED') && $this->verdict($rows, 'Forms::shortCircuit', 'branch', 'left side only', 'CAUGHT'));
 		self::assertTrue($this->verdict($rows, 'Forms::coalesceAssign', 'branch', '??=', 'CAUGHT'));
 		self::assertTrue($this->verdict($rows, 'Forms::nullsafe', 'branch', '?->', 'CAUGHT'));
-		self::assertTrue($this->verdict($rows, 'Forms::arrays', 'field', "поле 'a'", 'CAUGHT') && $this->verdict($rows, 'Forms::arrays', 'field', "поле 'c'", 'SURVIVED') && $this->verdict($rows, 'Forms::arrays', 'field', 'элемент списка', 'SURVIVED'));
+		self::assertTrue($this->verdict($rows, 'Forms::arrays', 'field', "field 'a'", 'CAUGHT') && $this->verdict($rows, 'Forms::arrays', 'field', "field 'c'", 'SURVIVED') && $this->verdict($rows, 'Forms::arrays', 'field', 'list element', 'SURVIVED'));
 		$braceless = array_filter($rows, static fn (array $r): bool => count($r) > 5 && str_contains($r[1], 'braceless') && $r[2] === 'branch' && in_array($r[5], [ 'CAUGHT', 'SURVIVED' ], true));
-		self::assertNotEmpty($braceless, 'if без скобок: нет вердикта');
+		self::assertNotEmpty($braceless, 'braceless if: no verdict');
 	}
 
 	public function testSkipTestsKnownRed(): void
 	{
 		file_put_contents(self::$fx . '/tests/KnownRedTest.php', self::KNOWN_RED);
 		$this->fns('Fix\Core\Calc::tight');
-		self::assertSame(2, $this->proCalled()[0], 'без флага известный красный тест → база красная');
-		self::assertSame(0, $this->proCalled('--skip-tests', 'KnownRedTest::testKnownRed')[0], 'с флагом база зелёная');
+		self::assertSame(2, $this->proCalled()[0], 'without the flag, known red test → red baseline');
+		self::assertSame(0, $this->proCalled('--skip-tests', 'KnownRedTest::testKnownRed')[0], 'with the flag, baseline is green');
 	}
 
 	public function testDiversionSurvivedIsNotAViolationIsNoticed(): void
 	{
 		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/Command.php');
 		$mutated = preg_replace('/^(\t\t\$code\s+= )\$survived > 0 \? self::EXIT_SURVIVED : self::EXIT_OK; \/\/ MUT-EXIT.*$/m', '$1self::EXIT_OK;', $text, -1, $count);
-		self::assertSame(1, $count, 'TEST BROKEN: диверсия D-MUT10 не применилась');
-		// Мутантный Command подключается раньше настоящего: остальные классы движка берутся из автозагрузки пакета.
+		self::assertSame(1, $count, 'TEST BROKEN: D-MUT10 diversion was not applied');
+		// The mutant Command is loaded before the real one: the engine's other classes come from the package autoloader.
 		$mutantFile = self::$work . '/MutantCommand.php';
 		file_put_contents($mutantFile, (string) $mutated);
 		$mutant = self::$work . '/mutant-engine.php';
 		file_put_contents($mutant, "<?php\nrequire " . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ";\nrequire " . var_export($mutantFile, true) . ";\nexit((new \\Plathix\\DevBin\\MutateEngine\\Command())->run(array_slice(\$argv, 1), STDOUT, STDERR));\n");
 		$this->fns('Fix\Core\Calc::sign');
 		[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt');
-		self::assertSame(0, $rc, 'без «SURVIVED = нарушение» код 0 — проверка 1 краснеет на такой диверсии');
+		self::assertSame(0, $rc, 'without “SURVIVED = violation”, code 0 — check 1 turns red on this diversion');
 	}
 
 	public function testARealFreeFunctionBodyMutationIsCaughtAndTheSourceIsUntouched(): void
 	{
 		$path = self::$free . '/src/Core/FolderRepository.php';
 		if (! is_file($path) || ! is_file(self::$free . '/phpunit.xml.dist') || getenv('PLX_MUTATE_FIXTURE_ONLY') !== false) {
-			self::markTestSkipped('нет реальной функции Free или включён PLX_MUTATE_FIXTURE_ONLY');
+			self::markTestSkipped('no real Free function or PLX_MUTATE_FIXTURE_ONLY is enabled');
 		}
 		file_put_contents(self::$work . '/real.txt', "Plathix\\Core\\FolderRepository::getById\n");
 		$before = (string) file_get_contents($path);
 		[ $rc, $out ] = $this->engine(dirname(__DIR__) . '/bin/mutate-engine', self::$free, '--scope', 'pro-called', '--functions', self::$work . '/real.txt', '--out', self::$work . '/real.tsv');
 		if ($rc === 2) {
-			// Код 2 — «движок не может работать» (общий живой каталог Free: копия не собралась, база красная), а не вердикт о мутации.
-			self::markTestSkipped('живой каталог Free сейчас не пригоден для прогона: ' . substr(trim($out), -300));
+			// Code 2 means “the engine cannot run” (shared live Free directory: copy failed or baseline is red), not a mutation verdict.
+			self::markTestSkipped('the live Free directory is currently unsuitable for a run: ' . substr(trim($out), -300));
 		}
 		self::assertLessThanOrEqual(1, $rc);
 		self::assertMatchesRegularExpression('/FolderRepository::getById\tbody\t.*CAUGHT/', $this->text($this->tsv('real.tsv')));
-		self::assertSame($before, (string) file_get_contents($path), 'исходный файл Free изменён прогоном (жёсткие ссылки не разорваны)');
+		self::assertSame($before, (string) file_get_contents($path), 'the original Free file was changed by the run (hard links were not broken)');
 	}
 }

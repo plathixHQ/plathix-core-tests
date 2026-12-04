@@ -11,16 +11,17 @@ use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Гейт подлинности артефакта: `verify-artifact-authenticity <корень репозитория> <каталог артефакта> --version=X.Y.Z`.
+ * Artifact authenticity gate: `verify-artifact-authenticity <repository root> <artifact directory> --version=X.Y.Z`.
  *
- * Сверяет каждый файл собранного дерева не с самим деревом (оно — результат того же процесса, сверка была бы
- * замкнутой), а с эталоном из `git HEAD`: файл, отслеживаемый git, должен совпасть с блобом после вырезания комментариев
- * (`core-bin strip-comments`); допустима только известная правка конкретного пути — проставленная версия (заголовок
- * главного файла, константа версии, `Stable tag`, по профилю продукта); файлы `src/**.php` при включённом `scoper` сверяются
- * с блобом, прогнанным через `php-scoper` в изолированном каталоге. Неотслеживаемый файл допустим только в списке
- * сгенерированного (`generated_paths` профиля состава поставки плюс runtime-vendor по `composer.lock`). Концевые переводы
- * строки не сравниваются (как у оригинала). Все расхождения печатаются.
- * Выход: 0 — подлинно; 1 — расхождения; 2 — честно проверить нельзя (аргументы, нет профиля, git, вырезателя, scoper).
+ * Compares each file in the built tree not with the tree itself (it is the result of the same process, so the check would be
+ * circular), but with a reference from `git HEAD`: a git-tracked file must match the blob after comments are stripped
+ * (`core-bin strip-comments`); only a known transformation for a specific path is allowed — the injected version (the main
+ * file header, version constant, `Stable tag`, according to the product profile); when `scoper` is enabled, `src/**.php`
+ * files are compared with the blob processed through `php-scoper` in an isolated directory. An untracked file is allowed
+ * only if it is in the generated file list (`generated_paths` from the distribution profile plus runtime vendor from
+ * `composer.lock`). Trailing line endings are not compared (as with the original). All discrepancies are printed.
+ * Exit codes: 0 — authentic; 1 — discrepancies; 2 — the check cannot be performed reliably (arguments, missing profile,
+ * git, comment stripper, or scoper).
  */
 final class Command implements Runnable
 {
@@ -36,7 +37,7 @@ final class Command implements Runnable
 			}
 		}
 		if (count($pos) !== 2 || $version === null || preg_match('/^[0-9]+\.[0-9]+\.[0-9]+\z/', $version) !== 1) {
-			fwrite($err, "Usage: verify-artifact-authenticity <корень репозитория> <каталог артефакта> --version=X.Y.Z\n");
+			fwrite($err, "Usage: verify-artifact-authenticity <repository root> <artifact directory> --version=X.Y.Z\n");
 			return 2;
 		}
 		[ $root, $artifact ] = $pos;
@@ -45,11 +46,11 @@ final class Command implements Runnable
 		$work     = sys_get_temp_dir() . '/plx-authenticity-' . bin2hex(random_bytes(5));
 		try {
 			if (! is_dir($artifact)) {
-				throw new \RuntimeException("каталог артефакта не найден: {$artifact}");
+				throw new \RuntimeException("artifact directory not found: {$artifact}");
 			}
 			$ctx = PluginContext::detect($root);
 			if ($ctx->versionConstant === null || $ctx->readmeStableTag === null) {
-				throw new \RuntimeException('в bin/product-profile.json нет version_constant или readme_stable_tag');
+				throw new \RuntimeException('bin/product-profile.json does not contain version_constant or readme_stable_tag');
 			}
 			mkdir($work, 0700);
 			$expected = Reprint::expectedTree($root, $work);
@@ -68,7 +69,7 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * @return list<string> расхождения
+	 * @return list<string> discrepancies
 	 */
 	private function compare(string $root, string $artifact, string $expected, ?string $scoped, PluginContext $ctx, string $version): array
 	{
@@ -125,7 +126,7 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * Известные правки конкретных путей: версия, проставленная при сборке.
+	 * Known transformations for specific paths: the version injected during the build.
 	 *
 	 * @return array<string,list<array{0:string,1:string}>>
 	 */
@@ -142,7 +143,7 @@ final class Command implements Runnable
 		return $rules;
 	}
 
-	/** Как `sed s///` без `g`: первое совпадение в каждой строке. */
+	/** Like `sed s///` without `g`: the first match on each line. */
 	private function replacePerLine(string $text, string $pattern, string $replacement): string
 	{
 		$lines = explode("\n", $text);

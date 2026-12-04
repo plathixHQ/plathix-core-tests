@@ -7,9 +7,9 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * JS/CSS-проверки core-bin, перенесённые из Canon (зона стилей, сироты CSS, WCAG-контраст по манифесту и долг литералов,
- * покрытие JS, владение разметкой admin-ui, пропуски e2e, CLI runtime-скана контраста):
- * на чистом дереве — зелёные, на подсаженном нарушении — красные с названием места. Корень продукта — рабочий каталог.
+ * JS/CSS checks for core-bin, migrated from Canon (style zone, CSS orphans, manifest-based WCAG contrast and literal debt,
+ * JS coverage, admin-ui markup ownership, skipped e2e tests, CLI runtime contrast scan):
+ * green on a clean tree, red with the location named when a violation is introduced. The product root is the working directory.
  */
 final class JsChecksTest extends TestCase
 {
@@ -56,7 +56,7 @@ final class JsChecksTest extends TestCase
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('plathix-ghost', $out . $err);
 		$this->tree->put('bin/check-css-class-orphans.config.js', "module.exports = { KNOWN_NON_VISUAL_MARKERS: { 'plathix-ghost': 'a scoping class without a visual of its own' }, extraCssDirs: () => [] };\n");
-		self::assertSame(0, $this->check('check-css-class-orphans')[0], 'исключение — данные продукта');
+		self::assertSame(0, $this->check('check-css-class-orphans')[0], 'exception — product data');
 	}
 
 	public function testAManifestPairBelowItsRatioIsRedAndTheDictionaryComesFromTheManifest(): void
@@ -74,7 +74,7 @@ final class JsChecksTest extends TestCase
 			'dictionary' => 'tokens/other.css',
 			'pairs'      => [ [ 'owner' => 'tokens/other.css', 'foreground' => '--plathix-faint', 'background' => '--plathix-bg', 'minRatio' => 4.5, 'note' => 'dark now' ] ],
 		]));
-		self::assertSame(0, $this->check('check-css-contrast-manifest')[0], 'словарь из поля dictionary манифеста');
+		self::assertSame(0, $this->check('check-css-contrast-manifest')[0], 'dictionary from the manifest dictionary field');
 	}
 
 	public function testSkippedE2eTestsAboveTheBaselineAreRedAndBadInputIsNotClean(): void
@@ -98,7 +98,7 @@ final class JsChecksTest extends TestCase
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('lost.js', $out . $err);
 		$this->tree->put('resources/js/app.js', "import '../css/app.css';\nimport './lost.js';\ndocument.body.classList.add('plathix-card');\n");
-		self::assertSame(0, $this->check('check-js-coverage')[0], 'подключённый файл покрыт');
+		self::assertSame(0, $this->check('check-js-coverage')[0], 'imported file is covered');
 	}
 
 	public function testLiteralColorsAboveTheBaselineAreRed(): void
@@ -107,7 +107,7 @@ final class JsChecksTest extends TestCase
 		[ $rc, $out, $err ] = $this->check('check-css-contrast-debt', '--baseline', '0');
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('resources/css/app.css', $out . $err);
-		self::assertSame(1, $this->check('check-css-contrast-debt')[0], 'без порога — не чисто');
+		self::assertSame(1, $this->check('check-css-contrast-debt')[0], 'without a threshold — not clean');
 	}
 
 	public function testAnAdminUiSelectorMissingFromTheMarkupIsRedAndNamed(): void
@@ -134,7 +134,7 @@ final class JsChecksTest extends TestCase
 			[ $rc, $out, $err ] = $this->check('wcag-contrast-scan', ...$args);
 			self::assertNotSame(0, $rc, $message);
 			self::assertStringContainsString($message, $out . $err);
-			self::assertStringNotContainsString('at Object.<anonymous>', $out . $err, 'сообщение, а не стек');
+			self::assertStringNotContainsString('at Object.<anonymous>', $out . $err, 'message, not a stack');
 		}
 	}
 }

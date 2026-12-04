@@ -42,9 +42,9 @@ final class CommandTest extends TestCase {
 
 		$this->assertSame( 0, $code );
 		$this->assertSame( '', $stdout );
-		$this->assertStringContainsString( 'строк с тегом:   1', $stderr );
-		$this->assertStringContainsString( 'требуют правки:  0', $stderr );
-		$this->assertStringContainsString( 'уже целые:       1', $stderr );
+		$this->assertStringContainsString( 'lines with the tag:   1', $stderr );
+		$this->assertStringContainsString( 'need fixing:       0', $stderr );
+		$this->assertStringContainsString( 'already intact:    1', $stderr );
 	}
 
 	public function test_a_ragged_comment_exits_one_with_file_line_class_and_text(): void {
@@ -53,9 +53,9 @@ final class CommandTest extends TestCase {
 		list( $code, $stdout, $stderr ) = $this->run_command( array( $this->root . '/src' ) );
 
 		$this->assertSame( 1, $code );
-		$this->assertSame( $this->root . "/src/a.php:3\tвисячая-пунктуация\t// see the docs,\n", $stdout );
-		$this->assertStringContainsString( '  висячая-пунктуация: 1', $stderr );
-		$this->assertStringContainsString( 'требуют правки:  1', $stderr );
+		$this->assertSame( $this->root . "/src/a.php:3\tdangling-punctuation\t// see the docs,\n", $stdout );
+		$this->assertStringContainsString( '  dangling-punctuation: 1', $stderr );
+		$this->assertStringContainsString( 'need fixing:       1', $stderr );
 	}
 
 	public function test_a_single_file_path_is_scanned_when_it_is_php(): void {
@@ -75,7 +75,7 @@ final class CommandTest extends TestCase {
 		list( $code, , $stderr ) = $this->run_command( array( $this->root . '/src' ) );
 
 		$this->assertSame( 0, $code );
-		$this->assertStringContainsString( 'строк с тегом:   0', $stderr );
+		$this->assertStringContainsString( 'lines with the tag:   0', $stderr );
 	}
 
 	public function test_classes_are_listed_by_descending_count(): void {
@@ -87,8 +87,8 @@ final class CommandTest extends TestCase {
 		list( , , $stderr ) = $this->run_command( array( $this->root . '/src' ) );
 
 		$this->assertLessThan(
-			strpos( $stderr, 'двойной-знак: 1' ),
-			strpos( $stderr, 'висячая-пунктуация: 2' )
+			strpos( $stderr, 'double-mark: 1' ),
+			strpos( $stderr, 'dangling-punctuation: 2' )
 		);
 	}
 

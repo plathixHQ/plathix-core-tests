@@ -10,15 +10,15 @@ use Plathix\DevBin\Support\PluginContext;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * CLI гейта совместимости с PHP 8.1: `check-php81-compat <корень репозитория> [файл ...]`.
- * Без файлов проверяется весь `src/` и главный файл плагина. Выход: 0 — чисто; 1 — найдены конструкции 8.2+.
+ * CLI compatibility gate for PHP 8.1: `check-php81-compat <repository root> [file ...]`.
+ * Without files, the entire `src/` and the plugin's main file are checked. Exit: 0 — clean; 1 — 8.2+ constructs found.
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if ($args === []) {
-			fwrite($err, "Usage: check-php81-compat <корень репозитория> [файл ...]\n");
+			fwrite($err, "Usage: check-php81-compat <repository root> [file ...]\n");
 			return 2;
 		}
 		$root = array_shift($args);
@@ -45,7 +45,7 @@ final class Command implements Runnable
 				}
 			}
 		} catch (\RuntimeException $e) {
-			fwrite($err, 'PHP81 FAIL: ' . $e->getMessage() . " — файл не проверен.\n");
+			fwrite($err, 'PHP81 FAIL: ' . $e->getMessage() . " — file was not checked.\n");
 			return 1;
 		}
 		if (! $fail) {

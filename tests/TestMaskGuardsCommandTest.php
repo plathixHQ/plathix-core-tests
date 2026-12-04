@@ -47,7 +47,7 @@ final class TestMaskGuardsCommandTest extends TestCase
 		self::assertSame(0, $rc);
 		$this->tree->put('tests/MediaTrashTest.php', self::GUARD);
 		[ $rc ] = CommandRunner::run(new TestMaskGuardsCommand(), [ $this->tree->root ]);
-		self::assertSame(1, $rc, 'файл из списка Free не исключён у PRO');
+		self::assertSame(1, $rc, 'file from the Free list is not excluded in PRO');
 	}
 
 	public function testUnknownPluginCannotBeCheckedHonestly(): void

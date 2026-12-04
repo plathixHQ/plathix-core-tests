@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Срез node_modules по хэшу lock-файла: есть срез — жёсткие ссылки, нет — откат на pnpm. Вместо pnpm — заглушка,
- * `cp -al` настоящий (проверяются общие inode).
+ * Slice node_modules by the lock-file hash: if a slice exists, use hard links; otherwise fall back to pnpm. Instead of pnpm, use a stub,
+ * while `cp -al` is real (shared inodes are checked).
  */
 final class CiNodeModulesSyncTest extends TestCase
 {
@@ -68,8 +68,8 @@ final class CiNodeModulesSyncTest extends TestCase
 		self::assertSame(0, $rc, $out);
 		self::assertStringContainsString('done (slice)', $out);
 		self::assertFileDoesNotExist($this->repo . '/node_modules/stale');
-		self::assertSame(fileinode($this->dir . '/slices/' . $this->sha() . '/pkg/index.js'), fileinode($this->repo . '/node_modules/pkg/index.js'), 'жёсткая ссылка, а не копия');
-		self::assertFileDoesNotExist($this->dir . '/calls', 'pnpm не вызывался');
+		self::assertSame(fileinode($this->dir . '/slices/' . $this->sha() . '/pkg/index.js'), fileinode($this->repo . '/node_modules/pkg/index.js'), 'hard link, not a copy');
+		self::assertFileDoesNotExist($this->dir . '/calls', 'pnpm was not called');
 	}
 
 	public function testNoSliceFallsBackToFrozenPnpmInstall(): void
@@ -112,7 +112,7 @@ final class CiNodeModulesSyncTest extends TestCase
 		mkdir($this->dir . '/slices', 0700);
 		chmod($this->dir . '/slices', 0000);
 		if (is_readable($this->dir . '/slices')) {
-			self::markTestSkipped('права не ограничивают этого пользователя');
+			self::markTestSkipped('permissions do not restrict this user');
 		}
 		[ $rc, , $err ] = $this->sync();
 		self::assertSame(2, $rc);
@@ -133,7 +133,7 @@ final class CiNodeModulesSyncTest extends TestCase
 
 	public function testWithoutCiAndWithoutExplicitDirItRefusesToGuessAHostPath(): void
 	{
-		// Явно вне CI: на раннере GitHub переменная задана самим окружением.
+		// Explicitly outside CI: on the GitHub runner, the variable is set by the environment itself.
 		[ $rc, , $err ] = $this->sync([ 'CI_NODE_MODULES_SLICE_DIR' => '', 'GITHUB_WORKSPACE' => '' ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('CI_NODE_MODULES_SLICE_DIR is not set', $err);

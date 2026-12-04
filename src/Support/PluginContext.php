@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Support;
 
 /**
- * Контекст плагина по корню репозитория: слаг — имя главного файла (единственный `*.php` в корне
- * с заголовком `Plugin Name:`); различия продукта — данные его профиля `bin/product-profile.json`
- * (`keys_owner_file` — нет ключа: владельца ключей нет; `version_constant`, `readme_stable_tag` — нет ключа: null);
- * состав поставки — файл `bin/zip-profile.json` того же продукта. Пакет не содержит знаний о конкретных продуктах.
+ * Plugin context by repository root: the slug is the name of the main file (the only `*.php` in the root
+ * with a `Plugin Name:` header); product-specific differences come from its `bin/product-profile.json` profile
+ * (`keys_owner_file` — missing key: no key owner; `version_constant`, `readme_stable_tag` — missing key: null);
+ * the package contents come from the same product's `bin/zip-profile.json`. The package contains no knowledge of specific products.
  */
 final class PluginContext
 {
@@ -18,13 +18,13 @@ final class PluginContext
 		public readonly string $keysOwnerFile,
 		public readonly ?string $versionConstant = null,
 		public readonly ?bool $readmeStableTag = null,
-		/** @var array<string,mixed> `bin/zip-profile.json`: состав поставки (пути, роли, разрешённые каталоги) */
+		/** @var array<string,mixed> `bin/zip-profile.json`: package contents (paths, roles, allowed directories) */
 		public readonly array $zip = [],
 	) {
 	}
 
 	/**
-	 * @throws \RuntimeException в корне нет главного файла плагина
+	 * @throws \RuntimeException the root contains no main plugin file
 	 */
 	public static function detect(string $root): self
 	{
@@ -42,7 +42,7 @@ final class PluginContext
 				return new self(rtrim($root, '/'), $slug, $owner, $const, $stable, $zip);
 			}
 		}
-		throw new \RuntimeException('не найден главный файл плагина (нет *.php с заголовком "Plugin Name:") в ' . $root);
+		throw new \RuntimeException('main plugin file not found (no *.php with a "Plugin Name:" header) in ' . $root);
 	}
 
 	public function mainFile(): string

@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\ReleaseVersion\Command;
 
 /**
- * Версия в собранном артефакте: чистая во всех местах. Артефакты — настоящие ZIP и каталоги stage во временной папке.
+ * Version in the built artifact: clean in all places. Artifacts are real ZIPs and stage directories in a temporary directory.
  */
 final class ReleaseVersionCommandTest extends TestCase
 {
@@ -104,7 +104,7 @@ final class ReleaseVersionCommandTest extends TestCase
 	{
 		$files               = $this->files('plathix-pro');
 		$files['readme.txt'] = str_repeat('x', 20000);
-		self::assertSame(0, $this->check('plathix-pro', $this->zip('plathix-pro', $files))[0], 'PRO не на WP.org: readme не проверяется');
+		self::assertSame(0, $this->check('plathix-pro', $this->zip('plathix-pro', $files))[0], 'PRO is not on WP.org: readme is not checked');
 		$files['includes/bootstrap.php'] = "<?php\ndefine('PLATHIX_VERSION', '2.3.4');\n";
 		[ $rc, $err ] = $this->check('plathix-pro', $this->zip('plathix-pro', $files));
 		self::assertSame(1, $rc);

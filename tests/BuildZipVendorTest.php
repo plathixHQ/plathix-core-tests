@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Рабочая площадка, vendor, scoper, итоговое дерево и `BUILD_INFO` конвейера сборки. `composer` и `php-scoper` —
- * подставные программы, пишущие журнал вызовов и воспроизводящие нужные последствия; `rsync`, `zip`, git — настоящие.
+ * Build pipeline workspace, vendor, scoper, final tree, and `BUILD_INFO`. `composer` and `php-scoper` are
+ * stub programs that log calls and reproduce the required effects; `rsync`, `zip`, and git are real.
  */
 final class BuildZipVendorTest extends TestCase
 {
@@ -122,9 +122,9 @@ SH);
 		self::assertStringContainsString('--no-dev -o', $calls[2]);
 		self::assertSame('<?php class L {}', $this->entry($r['OUT'], 'plathix/vendor/acme/lib/L.php'));
 		$registry = $this->entry($r['OUT'], 'plathix/vendor/composer/installed.json');
-		self::assertStringContainsString('"Prefix\\\\Acme\\\\Lib\\\\": "src/"', $registry, 'реестр взял autoload из манифеста после scoper');
-		self::assertStringContainsString("\n    \"packages\": [", $registry, 'четыре пробела, как у json_encode(JSON_PRETTY_PRINT)');
-		self::assertStringContainsString('Caf\\u00e9', $registry, 'не-ASCII экранирован, как в PHP');
+		self::assertStringContainsString('"Prefix\\\\Acme\\\\Lib\\\\": "src/"', $registry, 'registry took autoload from the manifest after scoper');
+		self::assertStringContainsString("\n    \"packages\": [", $registry, 'four spaces, as in json_encode(JSON_PRETTY_PRINT)');
+		self::assertStringContainsString('Caf\\u00e9', $registry, 'non-ASCII escaped, as in PHP');
 		self::assertStringNotContainsString('Café', $registry);
 		self::assertStringContainsString('autoload_dumped', (string) shell_exec('unzip -l ' . escapeshellarg($r['OUT'])));
 	}
@@ -150,7 +150,7 @@ SH);
 		[ $rc, , $err ] = $this->build('release');
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('working tree is dirty', $err);
-		sleep(1); // имя артефакта несёт секунды сборки и не перезаписывается
+		sleep(1); // the artifact name includes the build seconds and is not overwritten
 		[ , $dirty ] = $this->build('test');
 		self::assertStringContainsString('dirty=true', $this->entry($dirty['OUT'], 'plathix/BUILD_INFO'));
 	}

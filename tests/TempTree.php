@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\Tests;
 
-/** Временное дерево теста: единственный помощник удаления каталога. */
+/** Temporary test tree: the sole directory-removal helper. */
 final class TempTree
 {
 	public static function remove(string $dir): void

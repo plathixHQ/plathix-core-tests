@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Общий снимок ядра WordPress между раннерами. Вместо github.com — локальный репозиторий: подставная обёртка `git`
- * переписывает clone-адрес `https://github.com/*.git` на `file://`, всё остальное — настоящий git.
+ * Shared WordPress core snapshot between runners. Instead of github.com, a local repository is used: a substitute `git` wrapper
+ * rewrites the clone address `https://github.com/*.git` to `file://`; everything else is real git.
  */
 final class CiWpCoreSnapshotTest extends TestCase
 {
@@ -91,7 +91,7 @@ final class CiWpCoreSnapshotTest extends TestCase
 		self::assertFileExists($this->dir . '/a/wp-load.php');
 		self::assertFileExists($this->dir . '/b/wp-load.php');
 		self::assertFileExists($this->base . '/WordPress-WordPress-v1/wp-load.php');
-		self::assertFileDoesNotExist($this->base . '/WordPress-WordPress-v1/WordPress-WordPress-v1', 'второй издатель не вкладывает свою сборку внутрь чужого снимка');
+		self::assertFileDoesNotExist($this->base . '/WordPress-WordPress-v1/WordPress-WordPress-v1', 'the second publisher does not place its build inside another snapshot');
 		self::assertSame([], glob($this->base . '/.building-*') ?: []);
 	}
 

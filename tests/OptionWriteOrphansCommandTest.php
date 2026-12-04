@@ -22,7 +22,7 @@ final class OptionWriteOrphansCommandTest extends TestCase
 		$this->tree->put('src/A.php', "<?php\nupdate_option( 'plathix_lit', 1 );\nget_option( 'plathix_lit' );\n");
 		[ $rc, $out ] = CommandRunner::run(new OptionWriteOrphansCommand(), [ $this->tree->root ]);
 		self::assertSame(0, $rc);
-		self::assertSame("check-option-write-orphans: 0 сирот.\n", $out);
+		self::assertSame("check-option-write-orphans: 0 orphans.\n", $out);
 	}
 
 	public function testConstantsResolveAndWriteOnlyKeysAreListedSorted(): void
@@ -31,7 +31,7 @@ final class OptionWriteOrphansCommandTest extends TestCase
 		$this->tree->put('src/Keys.php', "<?php\nclass Keys { const A = 'plathix_a'; const B = 'plathix_b'; const C = self::A; }\nupdate_option( Keys::B, 1 );\nupdate_option( Keys::C, 1 );\nset_transient( 'plathix_tr', 1 );\n");
 		[ $rc, , $err ] = CommandRunner::run(new OptionWriteOrphansCommand(), [ $this->tree->root ]);
 		self::assertSame(1, $rc);
-		self::assertSame("check-option-write-orphans: найдено 3 ключ(ей) без читателя:\n  - plathix_a\n  - plathix_b\n  - plathix_tr\n", $err);
+		self::assertSame("check-option-write-orphans: found 3 key(s) without a reader:\n  - plathix_a\n  - plathix_b\n  - plathix_tr\n", $err);
 	}
 
 	public function testIfChangedCountsAsWriterNotReader(): void

@@ -8,19 +8,19 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Гейт запретных шаблонов: `verify-zip-forbidden <zip|каталог> <файл правил.json> [--kind=test|release]`.
+ * Forbidden-pattern gate: `verify-zip-forbidden <zip|directory> <rules-file.json> [--kind=test|release]`.
  *
- * Исполнитель без знаний о продуктах: что именно запрещено, решает файл правил его владельца. Правило —
+ * Product-agnostic runner: the owner's rules file decides what exactly is forbidden. A rule is
  * `{"id", "pattern", "hint", "mode", "skip_paths", "exclude_files", "release_only_files"}`:
- *   `pattern`  — PCRE без разделителей, ищется построчно в текстовых файлах артефакта;
- *   `mode`     — `all` (весь текст) или `code` (строки, начинающиеся — после отступа и `<?php` — с `//` или `*`, не считаются);
- *   `skip_paths` — шаблоны оболочки (`*.mo`, `**\/vendor\/**`), которые не просматриваются (по умолчанию `*.mo`, `*.min.js`);
- *   `exclude_files` — точечные исключения по имени файла (известные ложные срабатывания);
- *   `skip_in_test` — шаблоны путей, пропускаемые только в test-сборке (например `BUILD_INFO`);
- *   `skip_line_pattern` — строки, подходящие под шаблон, правилом не проверяются (точечное исключение вроде `# sweep:keep`);
- *   `only_paths` — если задан, правило применяется только к файлам по этим шаблонам (например `*.js`).
- * Пустой список правил, отсутствие артефакта или неверное выражение — отказ (код 2), а не «чисто». Печатаются все находки
- * (правило, файл, строка). Выход: 0 — чисто; 1 — находки; 2 — честно проверить нельзя.
+ *   `pattern`  — PCRE without delimiters, searched line by line in the artifact's text files;
+ *   `mode`     — `all` (all text) or `code` (lines beginning — after indentation and `<?php` — with `//` or `*` are ignored);
+ *   `skip_paths` — shell patterns (`*.mo`, `**\/vendor\/**`) that are not inspected (by default `*.mo`, `*.min.js`);
+ *   `exclude_files` — exact exclusions by file name (known false positives);
+ *   `skip_in_test` — path patterns skipped only in a test build (for example `BUILD_INFO`);
+ *   `skip_line_pattern` — lines matching the pattern are not checked by the rule (an exact exception such as `# sweep:keep`);
+ *   `only_paths` — when set, the rule applies only to files matching these patterns (for example `*.js`).
+ * An empty rule list, a missing artifact, or an invalid expression is a failure (code 2), not “clean”. All findings
+ * (rule, file, line) are printed. Exit: 0 — clean; 1 — findings; 2 — cannot verify reliably.
  */
 final class Command implements Runnable
 {
@@ -36,7 +36,7 @@ final class Command implements Runnable
 			}
 		}
 		if (count($pos) !== 2 || ! in_array($kind, [ 'test', 'release' ], true)) {
-			fwrite($err, "Usage: verify-zip-forbidden <zip|каталог> <файл правил.json> [--kind=test|release]\n");
+			fwrite($err, "Usage: verify-zip-forbidden <zip|directory> <rules-file.json> [--kind=test|release]\n");
 			return 2;
 		}
 		try {
@@ -79,26 +79,26 @@ final class Command implements Runnable
 	{
 		$data = json_decode((string) @file_get_contents($file), true);
 		if (! is_array($data) || ! is_array($data['rules'] ?? null) || $data['rules'] === []) {
-			throw new \RuntimeException("файл правил не прочитан или в нём нет правил: {$file}");
+			throw new \RuntimeException("rules file could not be read or contains no rules: {$file}");
 		}
 		$out  = [];
 		foreach ($data['rules'] as $i => $rule) {
 			if (! is_array($rule) || ! is_string($rule['pattern'] ?? null) || $rule['pattern'] === '') {
-				throw new \RuntimeException('у правила №' . ( $i + 1 ) . ' нет pattern');
+				throw new \RuntimeException('rule #' . ( $i + 1 ) . ' has no pattern');
 			}
 			$regex = '~' . str_replace('~', '\~', $rule['pattern']) . '~u';
 			if (@preg_match($regex, '') === false) {
-				throw new \RuntimeException('неверное регулярное выражение правила №' . ( $i + 1 ) . ': ' . $rule['pattern']);
+				throw new \RuntimeException('invalid regular expression in rule #' . ( $i + 1 ) . ': ' . $rule['pattern']);
 			}
 			$mode = (string) ( $rule['mode'] ?? 'all' );
 			if (! in_array($mode, [ 'all', 'code' ], true)) {
-				throw new \RuntimeException('у правила №' . ( $i + 1 ) . ' неизвестный mode: ' . $mode);
+				throw new \RuntimeException('unknown mode in rule #' . ( $i + 1 ) . ': ' . $mode);
 			}
 			$keep = null;
 			if (isset($rule['skip_line_pattern'])) {
 				$keep = '~' . str_replace('~', '\\~', (string) $rule['skip_line_pattern']) . '~u';
 				if (@preg_match($keep, '') === false) {
-					throw new \RuntimeException('неверное регулярное выражение skip_line_pattern у правила №' . ( $i + 1 ));
+					throw new \RuntimeException('invalid skip_line_pattern regular expression in rule #' . ( $i + 1 ));
 				}
 			}
 			$out[] = [
@@ -147,7 +147,7 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * @return array<string,string> путь внутри артефакта → текст (двоичные файлы пропущены)
+	 * @return array<string,string> path inside the artifact → text (binary files are skipped)
 	 * @throws \RuntimeException
 	 */
 	private function files(string $artifact): array
@@ -167,7 +167,7 @@ final class Command implements Runnable
 		}
 		$zip = new \ZipArchive();
 		if (! is_file($artifact) || $zip->open($artifact) !== true) {
-			throw new \RuntimeException("артефакт не открыт: {$artifact}");
+			throw new \RuntimeException("artifact could not be opened: {$artifact}");
 		}
 		for ($i = 0; $i < $zip->numFiles; $i++) {
 			$name = (string) $zip->getNameIndex($i);

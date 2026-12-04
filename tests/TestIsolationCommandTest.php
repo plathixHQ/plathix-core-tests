@@ -8,9 +8,9 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\TestIsolation\Command;
 
 /**
- * Гейт изоляции тестов. Настоящий phpunit подменён заглушкой: она читает тестовый файл и ведёт себя по его
- * первой строке-метке (FAIL — упасть, LEAK — оставить файл в TMPDIR, иначе чисто), так что проверяется
- * именно логика гейта, а не phpunit.
+ * Test isolation gate. The real phpunit is replaced with a stub: it reads the test file and behaves according to its
+ * first marker line (FAIL — fail, LEAK — leave a file in TMPDIR, otherwise clean), so the gate logic itself is tested,
+ * not phpunit.
  */
 final class TestIsolationCommandTest extends TestCase
 {
@@ -71,9 +71,9 @@ final class TestIsolationCommandTest extends TestCase
 		$this->test('BetaTest.php', 'MARK:LEAK');
 		[ $rc, , $err ] = $this->gate([ $this->root ]);
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('FAILED изолированный прогон', $err);
+		self::assertStringContainsString('FAILED isolated run', $err);
 		self::assertStringContainsString('boom AlphaTest.php', $err);
-		self::assertStringNotContainsString('BetaTest.php оставил', $err);
+		self::assertStringNotContainsString('BetaTest.php left residue', $err);
 	}
 
 	public function testResidueIsReportedForEveryLeakingFile(): void
@@ -83,9 +83,9 @@ final class TestIsolationCommandTest extends TestCase
 		$this->test('GammaTest.php', 'MARK:OK');
 		[ $rc, $out, $err ] = $this->gate([ $this->root ]);
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('AlphaTest.php оставил в своём TMPDIR: junk.tmp', $err);
-		self::assertStringContainsString('BetaTest.php оставил в своём TMPDIR: junk.tmp', $err);
-		self::assertStringNotContainsString('GammaTest.php оставил', $err);
+		self::assertStringContainsString('AlphaTest.php left residue in its TMPDIR: junk.tmp', $err);
+		self::assertStringContainsString('BetaTest.php left residue in its TMPDIR: junk.tmp', $err);
+		self::assertStringNotContainsString('GammaTest.php left residue', $err);
 		self::assertSame('', $out);
 	}
 

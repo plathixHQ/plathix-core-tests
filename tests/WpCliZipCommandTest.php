@@ -29,7 +29,7 @@ final class WpCliZipCommandTest extends TestCase
 		TempTree::remove($this->dir);
 	}
 
-	/** @param array<string,string> $files путь в архиве → текст */
+	/** @param array<string,string> $files path in archive → text */
 	private function zip(array $files): string
 	{
 		$path = $this->dir . '/demo-plugin.zip';
@@ -65,7 +65,7 @@ final class WpCliZipCommandTest extends TestCase
 		$zip = $this->zip([ 'demo-plugin/src/Cli/Module.php' => "<?php\n" ]);
 		[ $rc, , $err ] = CommandRunner::run(new ZipCommand(), [ $this->dir . '/repo', $zip ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('нет подкоманд', $err);
+		self::assertStringContainsString('there are no WP-CLI subcommands', $err);
 	}
 
 	public function testMissingArchiveOrSourcesUnderTheSlugOrWrongUsageGiveCodeTwo(): void
@@ -75,7 +75,7 @@ final class WpCliZipCommandTest extends TestCase
 		$zip = $this->zip([ 'other/src/Cli/Module.php' => self::MODULE ]);
 		[ $rc, , $err ] = CommandRunner::run(new ZipCommand(), [ $this->dir . '/repo', $zip ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('нет PHP-файлов под demo-plugin/src/', $err);
+		self::assertStringContainsString('the archive contains no PHP files under demo-plugin/src/', $err);
 		[ $rc ] = CommandRunner::run(new ZipCommand(), [ $this->dir . '/repo' ]);
 		self::assertSame(2, $rc);
 	}

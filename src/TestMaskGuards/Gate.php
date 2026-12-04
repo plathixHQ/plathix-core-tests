@@ -8,20 +8,20 @@ use Plathix\DevBin\Support\PluginContext;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Новые объявления WP-функций и классов в тестах через собственный `function_exists()` / `class_exists()`-guard
- * запрещены: порядок обнаружения тестов PHPUnit решает, чья копия «победит», и случайная победа маскирует
- * отсутствие канонического стаба. Уже существующие файлы с guard лежат в baseline репозитория
- * (`bin/test-mask-guard-baseline.txt`) — долг записан явно и сам не растёт.
+ * New declarations of WP functions and classes in tests through their own `function_exists()` / `class_exists()`-guard
+ * are forbidden: PHPUnit's test discovery order decides whose copy «wins», and an accidental win masks the
+ * absence of a canonical stub. Existing files with a guard are listed in the repository baseline
+ * (`bin/test-mask-guard-baseline.txt`) — the debt is recorded explicitly and does not grow on its own.
  *
- * Постоянные исключения — не долг: общие стабы и фикстуры, которым централизация невозможна по построению
- * (две несовместимые версии одного глобального символа, разный путь файла объявления, граница пространства имён).
- * Список исключений у каждой редакции свой и записан данными ниже — одним классом на обе редакции.
+ * Permanent exceptions are not debt: shared stubs and fixtures that cannot be centralized by design
+ * (two incompatible versions of the same global symbol, different declaration file paths, namespace boundaries).
+ * Each edition has its own exception list, recorded in the data below — one class for both editions.
  */
 final class Gate
 {
 	public const GUARD_PATTERN = '/^\s*if\s*\(\s*!\s*(function_exists|class_exists)\s*\(/';
 
-	/** @var array<string,list<string>> слаг плагина → пути тестов относительно корня, где guard допустим постоянно */
+	/** @var array<string,list<string>> plugin slug → test paths relative to the root where a guard is permanently allowed */
 	public const ALLOWLIST = [
 		'plathix'     => [
 			'tests/stubs.php', 'tests/bootstrap.php', 'tests/CoreWpFunctionStubs.php', 'tests/ListScreenSharedWpStubs.php',
@@ -46,14 +46,14 @@ final class Gate
 	];
 
 	/**
-	 * @return array<string,list<string>> файл → строки «номер:текст» с новым guard
-	 * @throws \RuntimeException слаг не известен гейту или файл не читается
+	 * @return array<string,list<string>> file → «number:text» lines with a new guard
+	 * @throws \RuntimeException slug is unknown to the gate or the file cannot be read
 	 */
 	public function scan(PluginContext $ctx): array
 	{
 		$allowed = self::ALLOWLIST[ $ctx->slug ] ?? null;
 		if ($allowed === null) {
-			throw new \RuntimeException('у гейта нет списка исключений для плагина ' . $ctx->slug);
+			throw new \RuntimeException('the gate has no exception list for plugin ' . $ctx->slug);
 		}
 		$baseline = [];
 		$file     = $ctx->root . '/bin/test-mask-guard-baseline.txt';
@@ -71,7 +71,7 @@ final class Gate
 			}
 			$text = @file_get_contents($ctx->root . '/' . $rel);
 			if ($text === false) {
-				throw new \RuntimeException('не прочитать ' . $rel);
+				throw new \RuntimeException('cannot read ' . $rel);
 			}
 			foreach (explode("\n", $text) as $i => $line) {
 				if (preg_match(self::GUARD_PATTERN, $line) === 1) {

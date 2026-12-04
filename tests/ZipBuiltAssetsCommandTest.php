@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\ZipBuiltAssets\Command;
 
 /**
- * Собранные ресурсы в поставке: что должно быть, определяет дерево репозитория (точки входа webpack, resources/css,
- * static/img), а какие правила включены — флаги профиля состава. Репозиторий и ZIP — настоящие, node — настоящий.
+ * Built assets in the package: what must be present is determined by the repository tree (webpack entry points,
+ * resources/css, static/img), while which rules are enabled is determined by the composition profile flags. The repository and ZIP are real, and node is real.
  */
 final class ZipBuiltAssetsCommandTest extends TestCase
 {
@@ -101,7 +101,7 @@ final class ZipBuiltAssetsCommandTest extends TestCase
 	public function testFunctionAndArrayWebpackConfigsAreSupported(): void
 	{
 		$this->tree->put('webpack.config.js', "module.exports = (env, argv) => [ { entry: { one: './1.js' } }, { entry: { two: './2.js' } } ];\n");
-		self::assertSame(1, $this->check([ 'assets/js/one.js' ])[0], 'нет two');
+		self::assertSame(1, $this->check([ 'assets/js/one.js' ])[0], 'two missing');
 		self::assertSame(0, $this->check([ 'assets/js/one.js', 'assets/css/two.css', 'assets/css/base.css', 'static/img/logo.png', 'static/img/sub/icon.svg' ])[0]);
 	}
 

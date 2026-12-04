@@ -7,7 +7,7 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\SnapshotComposition\Command;
 
-/** Состав снимка публичного зеркала: только объявленное профилем публикации, только обычные файлы. */
+/** Public mirror snapshot composition: only items declared by the publication profile, only regular files. */
 final class SnapshotCompositionCommandTest extends TestCase
 {
 	private string $base;
@@ -69,12 +69,12 @@ final class SnapshotCompositionCommandTest extends TestCase
 		symlink($this->stage . '/main.php', $this->mk('src/link.php'));
 		[ $rc, , $err ] = $this->check();
 		self::assertSame(1, $rc);
-		self::assertStringContainsString('не в объявленном составе: stray.txt', $err);
-		self::assertStringContainsString('не в объявленном составе: docs/internal.md', $err, 'only docs/user is declared');
-		self::assertStringContainsString('не в объявленном составе: docs/username.md', $err, 'a path prefix is not a directory');
-		self::assertStringContainsString('под исключённым путём: tests/stand/S.php', $err);
-		self::assertStringContainsString('под исключённым путём: src/Dev/Rule.php', $err);
-		self::assertStringContainsString('не обычный файл (ссылка или особый): src/link.php', $err);
+		self::assertStringContainsString('not in the declared composition: stray.txt', $err);
+		self::assertStringContainsString('not in the declared composition: docs/internal.md', $err, 'only docs/user is declared');
+		self::assertStringContainsString('not in the declared composition: docs/username.md', $err, 'a path prefix is not a directory');
+		self::assertStringContainsString('under an excluded path: tests/stand/S.php', $err);
+		self::assertStringContainsString('under an excluded path: src/Dev/Rule.php', $err);
+		self::assertStringContainsString('not a regular file (symlink or special file): src/link.php', $err);
 	}
 
 	public function testWhatCannotBeJudgedIsNeverHolds(): void

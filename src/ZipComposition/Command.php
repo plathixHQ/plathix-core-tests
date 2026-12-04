@@ -8,31 +8,31 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\PluginContext;
 
 /**
- * Гейт состава поставки: `verify-zip-composition <корень репозитория> <zip>`.
+ * Distribution composition gate: `verify-zip-composition <repository root> <zip>`.
  *
- * Проверяет готовый ZIP по профилю состава поставки продукта (`bin/zip-profile.json`) и `composer.lock` репозитория:
- *   1. запрещённые пути (`blocked_paths`, регулярные выражения от корня плагина) и роли (`dev_only_dirs`,
- *      `build_only_paths`): в ZIP их быть не может — выходной рубеж на случай ошибки входного фильтра;
- *   2. обязательные файлы (`required_files`) и шаблоны (`required_patterns`);
- *   3. белый список: каждый файл — точный (`allowed_files`), под разрешённым каталогом (`allowed_dirs`) или рантайм-vendor
- *      (`vendor/composer/`, `vendor/autoload.php`, `vendor/<пакет>/` для пакетов из `composer.lock`) — всё прочее утечка;
- *   4. в `assets/js` нет пустых JS-файлов, а при `assets_js_required` есть хотя бы один.
- * Все находки печатаются; выход: 0 — чисто; 1 — есть находки; 2 — честно проверить нельзя (аргументы, нет профиля или
- * его раздела `zip`, нет ZIP, неверное регулярное выражение).
+ * Checks the completed ZIP against the product distribution composition profile (`bin/zip-profile.json`) and the repository's `composer.lock`:
+ *   1. blocked paths (`blocked_paths`, regular expressions relative to the plugin root) and roles (`dev_only_dirs`,
+ *      `build_only_paths`): they must not be present in the ZIP — a final safeguard in case the input filter fails;
+ *   2. required files (`required_files`) and patterns (`required_patterns`);
+ *   3. allow list: each file must be exact (`allowed_files`), under an allowed directory (`allowed_dirs`), or runtime vendor
+ *      (`vendor/composer/`, `vendor/autoload.php`, `vendor/<package>/` for packages from `composer.lock`) — everything else is a leak;
+ *   4. `assets/js` contains no empty JS files, and contains at least one when `assets_js_required` is enabled.
+ * All findings are printed; exit codes: 0 — clean; 1 — findings exist; 2 — cannot verify reliably (arguments, missing profile or
+ * its `zip` section, missing ZIP, invalid regular expression).
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 2) {
-			fwrite($err, "Usage: verify-zip-composition <корень репозитория> <zip>\n");
+			fwrite($err, "Usage: verify-zip-composition <repository root> <zip>\n");
 			return 2;
 		}
 		[ $root, $artifact ] = $args;
 		try {
 			$ctx = PluginContext::detect($root);
 			if ($ctx->zip === []) {
-				throw new \RuntimeException('нет профиля состава поставки bin/zip-profile.json');
+				throw new \RuntimeException('distribution composition profile missing: bin/zip-profile.json');
 			}
 			$entries = $this->entries($artifact);
 			$rules   = $this->rules($ctx, rtrim($root, '/'));
@@ -103,7 +103,7 @@ final class Command implements Runnable
 	{
 		$zip = new \ZipArchive();
 		if (! is_file($artifact) || $zip->open($artifact) !== true) {
-			throw new \RuntimeException("артефакт не открыт: {$artifact}");
+			throw new \RuntimeException("artifact could not be opened: {$artifact}");
 		}
 		$names = [];
 		for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -115,7 +115,7 @@ final class Command implements Runnable
 
 	/**
 	 * @param list<string> $paths
-	 * @return list<string> пути пустых файлов
+	 * @return list<string> paths of empty files
 	 */
 	private function emptyJs(string $artifact, string $prefix, array $paths): array
 	{
@@ -142,7 +142,7 @@ final class Command implements Runnable
 		$regex = static function (string $re): string {
 			$full = '~' . str_replace('~', '\~', $re) . '~';
 			if (@preg_match($full, '') === false) {
-				throw new \RuntimeException("неверное регулярное выражение в профиле: {$re}");
+				throw new \RuntimeException("invalid regular expression in profile: {$re}");
 			}
 			return $full;
 		};

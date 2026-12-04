@@ -8,12 +8,12 @@ use PhpParser\Node;
 use PhpParser\NodeTraverser;
 
 /**
- * Мутации одной функции по AST nikic/php-parser из vendor Free; правка — «заменить [start,end] на text» по позициям исходного текста.
- * Виды: body (тело → значение по умолчанию типа), branch (ветки if/match/switch/?:/??/&&/||/??=/?->), param, field.
+ * Mutations of one function using the nikic/php-parser AST from vendor Free; edits replace [start,end] with text based on source-text positions.
+ * Types: body (body → type default value), branch (if/match/switch/?:/??/&&/||/??=/?-> branches), param, field.
  */
 final class MutationBuilder
 {
-	/** @param list<string> $skipParams параметры, которые не мутируются */
+	/** @param list<string> $skipParams parameters that are not mutated */
 	public function __construct(private array $skipParams)
 	{
 	}
@@ -44,7 +44,7 @@ final class MutationBuilder
 
 		// body
 		if (!$sites->hasYield) {
-			$add('body', $fn->getStartLine(), 'тело → значение по умолчанию', $range[0], $range[1], self::typeDefault($fn->getReturnType()));
+			$add('body', $fn->getStartLine(), 'body → default value', $range[0], $range[1], self::typeDefault($fn->getReturnType()));
 		}
 
 		// param
@@ -60,7 +60,7 @@ final class MutationBuilder
 			if ($default === null) {
 				continue;
 			}
-			$add('param', $param->getStartLine(), "параметр \${$name} → {$default}", $range[0], $range[0] - 1, "\${$name} = {$default}; ");
+			$add('param', $param->getStartLine(), "parameter \${$name} → {$default}", $range[0], $range[0] - 1, "\${$name} = {$default}; ");
 		}
 
 		// branch, field
@@ -84,22 +84,22 @@ final class MutationBuilder
 			foreach ($parts as [$label, $body]) {
 				$r = self::stmtsRange($body);
 				if ($r !== null) {
-					$add('branch', $n->getStartLine(), "ветка {$label} удалена", $r[0], $r[1], self::emptyBranch($code, $r[0]));
+					$add('branch', $n->getStartLine(), "{$label} branch removed", $r[0], $r[1], self::emptyBranch($code, $r[0]));
 				}
 			}
 		} elseif ($n instanceof Node\Expr\Ternary) {
 			if ($n->if === null) {
-				$add('branch', $n->getStartLine(), '?: → только условие', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->cond) . ')');
+				$add('branch', $n->getStartLine(), '?: → condition only', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->cond) . ')');
 			} else {
-				$add('branch', $n->getStartLine(), '?: → только then', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->if) . ')');
-				$add('branch', $n->getStartLine(), '?: → только else', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->else) . ')');
+				$add('branch', $n->getStartLine(), '?: → then only', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->if) . ')');
+				$add('branch', $n->getStartLine(), '?: → else only', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->else) . ')');
 			}
 		} elseif ($n instanceof Node\Expr\BinaryOp\Coalesce) {
-			$add('branch', $n->getStartLine(), '?? → только левая часть', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->left) . ')');
-			$add('branch', $n->getStartLine(), '?? → только правая часть', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->right) . ')');
+			$add('branch', $n->getStartLine(), '?? → left side only', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->left) . ')');
+			$add('branch', $n->getStartLine(), '?? → right side only', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->right) . ')');
 		} elseif ($n instanceof Node\Expr\Match_) {
 			foreach ($n->arms as $i => $arm) {
-				$add('branch', $arm->getStartLine(), 'рука match #' . ($i + 1) . ' удалена', $arm->getStartFilePos(), self::withTrailingComma($code, $arm->getEndFilePos()), '');
+				$add('branch', $arm->getStartLine(), 'match arm #' . ($i + 1) . ' removed', $arm->getStartFilePos(), self::withTrailingComma($code, $arm->getEndFilePos()), '');
 			}
 		} elseif ($n instanceof Node\Stmt\Switch_) {
 			foreach ($n->cases as $case) {
@@ -107,16 +107,16 @@ final class MutationBuilder
 				$onlyBreak = count($case->stmts) === 1 && $case->stmts[0] instanceof Node\Stmt\Break_;
 				if ($r !== null && !$onlyBreak) {
 					$label = $case->cond === null ? 'default' : 'case ' . self::source($code, $case->cond);
-					$add('branch', $case->getStartLine(), "switch {$label}: тело → break", $r[0], $r[1], 'break;');
+					$add('branch', $case->getStartLine(), "switch {$label}: body → break", $r[0], $r[1], 'break;');
 				}
 			}
 		} elseif ($n instanceof Node\Expr\BinaryOp\BooleanAnd || $n instanceof Node\Expr\BinaryOp\BooleanOr
 			|| $n instanceof Node\Expr\BinaryOp\LogicalAnd || $n instanceof Node\Expr\BinaryOp\LogicalOr) {
 			$op = ($n instanceof Node\Expr\BinaryOp\BooleanAnd || $n instanceof Node\Expr\BinaryOp\LogicalAnd) ? '&&' : '||';
-			$add('branch', $n->getStartLine(), "{$op} → только левая часть", $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->left) . ')');
-			$add('branch', $n->getStartLine(), "{$op} → только правая часть", $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->right) . ')');
+			$add('branch', $n->getStartLine(), "{$op} → left side only", $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->left) . ')');
+			$add('branch', $n->getStartLine(), "{$op} → right side only", $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->right) . ')');
 		} elseif ($n instanceof Node\Expr\AssignOp\Coalesce) {
-			$add('branch', $n->getStartLine(), '??= → безусловное присваивание', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->var) . ' = ' . self::source($code, $n->expr) . ')');
+			$add('branch', $n->getStartLine(), '??= → unconditional assignment', $n->getStartFilePos(), $n->getEndFilePos(), '(' . self::source($code, $n->var) . ' = ' . self::source($code, $n->expr) . ')');
 		} elseif ($n instanceof Node\Expr\NullsafeMethodCall || $n instanceof Node\Expr\NullsafePropertyFetch) {
 			$pos = strpos($code, '?->', $n->var->getEndFilePos() + 1);
 			if ($pos !== false && $pos <= $n->getEndFilePos()) {
@@ -124,8 +124,8 @@ final class MutationBuilder
 			}
 		} elseif ($n instanceof Node\Stmt\Return_ && $n->expr instanceof Node\Expr\Array_) {
 			foreach (self::arrayItems($n->expr, 2) as $item) {
-				$what = $item->key instanceof Node\Scalar\String_ ? "поле '" . $item->key->value . "'" : 'элемент списка';
-				$add('field', $item->getStartLine(), "{$what} удалён", $item->getStartFilePos(), self::withTrailingComma($code, $item->getEndFilePos()), '');
+				$what = $item->key instanceof Node\Scalar\String_ ? "field '" . $item->key->value . "'" : 'list element';
+				$add('field', $item->getStartLine(), "{$what} removed", $item->getStartFilePos(), self::withTrailingComma($code, $item->getEndFilePos()), '');
 			}
 		}
 	}
@@ -136,7 +136,7 @@ final class MutationBuilder
 	}
 
 	/**
-	 * Диапазон тела: от начала первого оператора до конца последнего.
+	 * Body range: from the beginning of the first statement to the end of the last.
 	 *
 	 * @param  array<Node\Stmt> $stmts
 	 * @return array{0:int,1:int}|null
@@ -151,7 +151,7 @@ final class MutationBuilder
 		return [$first->getStartFilePos(), $last->getEndFilePos()];
 	}
 
-	/** Конец элемента вместе с хвостовой запятой (если есть). */
+	/** End of the element including the trailing comma (if present). */
 	private static function withTrailingComma(string $code, int $end): int
 	{
 		$i   = $end + 1;
@@ -162,12 +162,12 @@ final class MutationBuilder
 		return ($i < $len && $code[$i] === ',') ? $i : $end;
 	}
 
-	/** @return list<Node\Expr\ArrayItem> элементы массива и вложенных литералов до глубины $depth (без распаковки `...`) */
+	/** @return list<Node\Expr\ArrayItem> array elements and nested literals up to $depth (without unpacking `...`) */
 	private static function arrayItems(Node\Expr\Array_ $array, int $depth): array
 	{
 		$out = [];
 		foreach ($array->items as $item) {
-			// php-parser v4 из vendor Free допускает null в списке элементов (`[, $x]`); анализируется v5, где null нет.
+			// php-parser v4 from vendor Free allows null in the element list (`[, $x]`); v5 is analyzed, where null is not allowed.
 			// @phpstan-ignore instanceof.alwaysTrue
 			if (!$item instanceof Node\Expr\ArrayItem || $item->unpack) {
 				continue;
@@ -180,7 +180,7 @@ final class MutationBuilder
 		return $out;
 	}
 
-	/** Замена тела ветки: без фигурных скобок пустое место съело бы следующий оператор — ставим `{}`. */
+	/** Replace a branch body: without braces, the empty space would consume the next statement, so use `{}`. */
 	private static function emptyBranch(string $code, int $start): string
 	{
 		$i = $start - 1;

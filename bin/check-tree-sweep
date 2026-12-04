@@ -3,7 +3,7 @@
 /**
  * Plathix core-tests check.
  *
- * Usage: check-tree-sweep <каталог> <правила.json> [--allowlist=<файл>]
+ * Usage: check-tree-sweep <directory> <rules.json> [--allowlist=<file>]
  *
  * @package Plathix\DevBin
  */

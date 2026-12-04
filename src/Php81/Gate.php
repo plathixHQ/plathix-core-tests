@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Php81;
 
 /**
- * Совместимость с минимальной заявленной версией PHP (8.1) проверяется по образцам, а не через `php -l`:
- * `php -l` на интерпретаторе 8.2+ принимает синтаксис 8.2 как верный, и такая проверка мертва. Образцы
- * работают на любой версии интерпретатора. Список расширяемый: новая конструкция — новая строка {@see self::RULES}.
+ * Compatibility with the minimum declared PHP version (8.1) is checked by patterns, not via `php -l`:
+ * `php -l` on an 8.2+ interpreter accepts 8.2 syntax as valid, making such a check useless. Patterns
+ * work on any interpreter version. The list is extensible: a new construct means a new line in {@see self::RULES}.
  */
 final class Gate
 {
 	/**
-	 * Правило: ключ → образец, многострочный ли, заголовок отказа (`%s` — метка файла) и образец вывода строк
-	 * (если шире условия отказа).
+	 * Rule: key → pattern, whether multiline, failure header (`%s` is the file label), and line output pattern
+	 * (if broader than the failure condition).
 	 *
 	 * @var array<string,array{pattern:string,multiline:bool,title:string,show:string|null}>
 	 */
@@ -45,14 +45,14 @@ final class Gate
 	];
 
 	/**
-	 * @return list<array{rule:string,header:string,lines:list<string>}> нарушения файла; пусто — чисто
-	 * @throws \RuntimeException файл не читается
+	 * @return list<array{rule:string,header:string,lines:list<string>}> file violations; empty means clean
+	 * @throws \RuntimeException file cannot be read
 	 */
 	public function check(string $path, string $label): array
 	{
 		$text = @file_get_contents($path);
 		if ($text === false) {
-			throw new \RuntimeException('не прочитать ' . $path);
+			throw new \RuntimeException('Cannot read ' . $path);
 		}
 		$found = [];
 		foreach (self::RULES as $key => $rule) {
@@ -87,7 +87,7 @@ final class Gate
 				$rows[] = ( $i + 1 ) . ':' . $line;
 			}
 		}
-		// Если вывод идёт по более широкому образцу, чем условие отказа, условие проверяется отдельно.
+		// If output uses a broader pattern than the failure condition, the condition is checked separately.
 		return $rows;
 	}
 

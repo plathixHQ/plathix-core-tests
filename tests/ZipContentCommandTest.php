@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\ZipContent\Command;
 
 /**
- * Следы ИИ-инструментов и внутренние IPv4 в поставке. ZIP — настоящие архивы во временной папке.
+ * AI-tool traces and internal IPv4 addresses in the delivery package. ZIPs are real archives in a temporary directory.
  */
 final class ZipContentCommandTest extends TestCase
 {

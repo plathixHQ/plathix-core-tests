@@ -7,13 +7,14 @@ namespace Plathix\DevBin\ScoperAutoload;
 use Plathix\DevBin\Runnable;
 
 /**
- * Гейт безопасности автозагрузки после scoper: `verify-scoper-autoload <каталог stage> [--allow=<имя>]...`.
+ * Post-scoper autoload security gate: `verify-scoper-autoload <stage directory> [--allow=<name>]...`.
  *
- * `vendor/scoper-autoload.php` объявляет глобальные псевдонимы функций изолированных библиотек. Имя, которое совпало с
- * функцией ядра WordPress, подменило бы её в рабочей среде. Поэтому каждое `function_exists('имя')` в этом файле должно
- * быть в списке разрешённых (`--allow`, по умолчанию `sysexit`); иначе имя либо принадлежит изолированной библиотеке и его
- * добавляют в список, либо оно попадает в `exclude-functions` конфигурации scoper. Нет файла — проверять нечего (код 0).
- * Выход: 0 — чисто; 1 — есть лишние имена; 2 — аргументы.
+ * `vendor/scoper-autoload.php` declares global aliases for functions from isolated libraries. A name that matched a
+ * WordPress core function would replace it in the runtime environment. Therefore, every `function_exists('name')` in this
+ * file must be in the allowlist (`--allow`, defaulting to `sysexit`); otherwise, the name either belongs to an isolated
+ * library and should be added to the list, or it should be added to scoper's `exclude-functions` configuration. No file
+ * means there is nothing to check (exit code 0).
+ * Exit codes: 0 — clean; 1 — extra names found; 2 — arguments.
  */
 final class Command implements Runnable
 {
@@ -29,7 +30,7 @@ final class Command implements Runnable
 			}
 		}
 		if (count($pos) !== 1) {
-			fwrite($err, "Usage: verify-scoper-autoload <каталог stage> [--allow=<имя>]...\n");
+			fwrite($err, "Usage: verify-scoper-autoload <stage directory> [--allow=<name>]...\n");
 			return 2;
 		}
 		$allowed = $allowed === [] ? [ 'sysexit' ] : $allowed;

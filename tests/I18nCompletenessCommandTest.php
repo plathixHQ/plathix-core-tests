@@ -25,7 +25,7 @@ final class I18nCompletenessCommandTest extends TestCase
 	}
 
 	/**
-	 * @param list<string> $args аргументы до путей (режим)
+	 * @param list<string> $args arguments before paths (mode)
 	 * @return array{0:int,1:string,2:string}
 	 */
 	private function gate(string $po, string $baseline = '', array $args = [], string $header = self::HEADER): array
@@ -44,7 +44,7 @@ final class I18nCompletenessCommandTest extends TestCase
 
 	public function testTranslatedCatalogIsClean(): void
 	{
-		self::assertSame(0, $this->gate("msgid \"Hello\"\nmsgstr \"Привет\"\n")[0]);
+		self::assertSame(0, $this->gate("msgid \"Hello\"\nmsgstr \"Hello\"\n")[0]);
 	}
 
 	public function testNewUntranslatedStringIsReported(): void
@@ -86,7 +86,7 @@ final class I18nCompletenessCommandTest extends TestCase
 
 	public function testFuzzyFilledObsoleteAndContextEntries(): void
 	{
-		$po  = "#, fuzzy\nmsgid \"Fuzzy filled\"\nmsgstr \"Нечёткий\"\n\n";
+		$po  = "#, fuzzy\nmsgid \"Fuzzy filled\"\nmsgstr \"Fuzzy\"\n\n";
 		$po .= "#~ msgid \"Obsolete\"\n#~ msgstr \"\"\n\n";
 		$po .= "msgctxt \"menu\"\nmsgid \"With ctx\"\nmsgstr \"\"\n";
 		[ $rc, , $err ] = $this->gate($po);
@@ -98,9 +98,9 @@ final class I18nCompletenessCommandTest extends TestCase
 
 	public function testPluralFormsCompleteness(): void
 	{
-		$full    = "msgid \"One\"\nmsgid_plural \"Many\"\nmsgstr[0] \"а\"\nmsgstr[1] \"б\"\nmsgstr[2] \"в\"\n";
-		$middle  = "msgid \"P2\"\nmsgid_plural \"P2s\"\nmsgstr[0] \"а\"\nmsgstr[1] \"\"\nmsgstr[2] \"в\"\n";
-		$first   = "msgid \"P1\"\nmsgid_plural \"P1s\"\nmsgstr[0] \"\"\nmsgstr[1] \"б\"\nmsgstr[2] \"в\"\n";
+		$full    = "msgid \"One\"\nmsgid_plural \"Many\"\nmsgstr[0] \"a\"\nmsgstr[1] \"b\"\nmsgstr[2] \"c\"\n";
+		$middle  = "msgid \"P2\"\nmsgid_plural \"P2s\"\nmsgstr[0] \"a\"\nmsgstr[1] \"\"\nmsgstr[2] \"c\"\n";
+		$first   = "msgid \"P1\"\nmsgid_plural \"P1s\"\nmsgstr[0] \"\"\nmsgstr[1] \"b\"\nmsgstr[2] \"c\"\n";
 		self::assertSame(0, $this->gate($full)[0]);
 		[ $rc, , $err ] = $this->gate($middle);
 		self::assertSame(1, $rc);
@@ -110,7 +110,7 @@ final class I18nCompletenessCommandTest extends TestCase
 
 	public function testPluralEntriesWithoutNpluralsHeaderAreRefused(): void
 	{
-		$po = "msgid \"One\"\nmsgid_plural \"Many\"\nmsgstr[0] \"а\"\n";
+		$po = "msgid \"One\"\nmsgid_plural \"Many\"\nmsgstr[0] \"a\"\n";
 		[ $rc, , $err ] = $this->gate($po, '', [], "msgid \"\"\nmsgstr \"\"\n\"Content-Type: text/plain\\n\"\n\n");
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('nplurals', $err);
@@ -118,25 +118,25 @@ final class I18nCompletenessCommandTest extends TestCase
 
 	public function testGluedTranslationsAreReported(): void
 	{
-		[ $rc, , $err ] = $this->gate("msgid \"Glue\"\nmsgstr \"Первое.Второе\"\n");
+		[ $rc, , $err ] = $this->gate("msgid \"Glue\"\nmsgstr \"First.Second\"\n");
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('GLUED', $err);
 		self::assertStringContainsString('msgid: Glue', $err);
-		[ $rc ] = $this->gate("msgid \"Dup\"\nmsgstr \"Привет мир и Привет мир и тест\"\n");
+		[ $rc ] = $this->gate("msgid \"Dup\"\nmsgstr \"Hello world and Hello world and test\"\n");
 		self::assertSame(1, $rc);
 	}
 
 	public function testOrdinaryTranslationsAreNotGlued(): void
 	{
-		$po  = "msgid \"A\"\nmsgstr \"Файл. Расширение\"\n\n";
-		$po .= "msgid \"B\"\nmsgstr \"версия 1.2 готова\"\n\n";
-		$po .= "msgid \"C\"\nmsgstr \"к примеру т.е. так\"\n";
+		$po  = "msgid \"A\"\nmsgstr \"File. Extension\"\n\n";
+		$po .= "msgid \"B\"\nmsgstr \"version 1.2 ready\"\n\n";
+		$po .= "msgid \"C\"\nmsgstr \"for example i.e. like this\"\n";
 		self::assertSame(0, $this->gate($po)[0]);
 	}
 
 	public function testStaleBaselineMode(): void
 	{
-		$po = "msgid \"Done\"\nmsgstr \"Готово\"\n\nmsgid \"Open\"\nmsgstr \"\"\n";
+		$po = "msgid \"Done\"\nmsgstr \"Done\"\n\nmsgid \"Open\"\nmsgstr \"\"\n";
 		self::assertSame(0, $this->gate($po, "Open\n", [ '--report-stale-baseline' ])[0]);
 		[ $rc, , $err ] = $this->gate($po, "Open\nDone\n", [ '--report-stale-baseline' ]);
 		self::assertSame(1, $rc);

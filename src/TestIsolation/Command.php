@@ -7,23 +7,23 @@ namespace Plathix\DevBin\TestIsolation;
 use Plathix\DevBin\Runnable;
 
 /**
- * Гейт изоляции тестов: `check-test-isolation <корень репозитория> [<каталог тестов>]`.
+ * Test isolation gate: `check-test-isolation <repository root> [<test directory>]`.
  *
- * Каждый `*Test.php` прогоняется phpunit отдельно, со своим временным каталогом. Ловятся два класса дефектов:
- * тест, который проходит только в общем прогоне (его зависимость объявлена в чужом файле), и тест, который
- * оставляет мусор в своём временном каталоге. Очистку тестового bootstrap гейт отключает
- * (PLATHIX_TEST_TMP_CLEANUP=0), иначе она стёрла бы остаток до проверки.
+ * Each `*Test.php` is run separately by phpunit, with its own temporary directory. Two classes of defects are caught:
+ * a test that passes only in the full run (its dependency is declared in another file), and a test that
+ * leaves residue in its temporary directory. The gate disables test bootstrap cleanup
+ * (PLATHIX_TEST_TMP_CLEANUP=0), otherwise it would erase the residue before checking it.
  *
- * Выход: 0 — все файлы проходят изолированно и ничего не оставляют; 1 — файл падает (прогон останавливается)
- * или оставил остаток (остатки собираются по всем файлам); 2 — честно выполнить нельзя (нет phpunit, каталога
- * тестов или личного временного каталога).
+ * Exit: 0 — all files pass in isolation and leave nothing behind; 1 — a file fails (the run stops)
+ * or leaves residue (residue is collected across all files); 2 — the check cannot be performed (phpunit, the test
+ * directory, or a dedicated temporary directory is missing).
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) < 1 || count($args) > 2) {
-			fwrite($err, "Usage: check-test-isolation <корень репозитория> [<каталог тестов>]\n");
+			fwrite($err, "Usage: check-test-isolation <repository root> [<test directory>]\n");
 			return 2;
 		}
 		$root = rtrim($args[0], '/');
@@ -31,11 +31,11 @@ final class Command implements Runnable
 		$rel  = rtrim($args[1] ?? 'tests', '/');
 		$bin  = $root . '/vendor/bin/phpunit';
 		if (! is_file($bin)) {
-			fwrite($err, "check-test-isolation: vendor/bin/phpunit не найден ({$bin}) — NO_DEP\n");
+			fwrite($err, "check-test-isolation: vendor/bin/phpunit not found ({$bin}) — NO_DEP\n");
 			return 2;
 		}
 		if (! is_dir($scan)) {
-			fwrite($err, "check-test-isolation: каталог тестов не найден ({$scan}) — NO_DEP\n");
+			fwrite($err, "check-test-isolation: test directory not found ({$scan}) — NO_DEP\n");
 			return 2;
 		}
 
@@ -45,7 +45,7 @@ final class Command implements Runnable
 		foreach ($files as $file) {
 			$own = $this->makeOwnTmp($base);
 			if ($own === null) {
-				fwrite($err, "check-test-isolation: не удалось создать личный TMPDIR в {$base} (NO_DEP)\n");
+				fwrite($err, "check-test-isolation: failed to create a dedicated TMPDIR in {$base} (NO_DEP)\n");
 				return 2;
 			}
 			[ $ok, $output ] = $this->runPhpunit($bin, $root, $file, $own);
@@ -53,19 +53,19 @@ final class Command implements Runnable
 			$this->drop($own);
 			$left = $residue === [] ? '' : implode(' ', $residue);
 			if (! $ok) {
-				fwrite($err, "\ncheck-test-isolation: FAILED изолированный прогон {$file}\n{$output}\n");
+				fwrite($err, "\ncheck-test-isolation: FAILED isolated run {$file}\n{$output}\n");
 				if ($left !== '') {
-					fwrite($err, "check-test-isolation: {$file} оставил в своём TMPDIR: {$left}\n");
+					fwrite($err, "check-test-isolation: {$file} left residue in its TMPDIR: {$left}\n");
 				}
 				return 1;
 			}
 			if ($left !== '') {
-				fwrite($err, "check-test-isolation: {$file} оставил в своём TMPDIR: {$left}\n");
+				fwrite($err, "check-test-isolation: {$file} left residue in its TMPDIR: {$left}\n");
 				$fail = 1;
 			}
 		}
 		if ($fail === 0) {
-			fwrite($out, "check-test-isolation: OK — все {$rel}/**/*Test.php проходят изолированно и не оставляют остатков\n");
+			fwrite($out, "check-test-isolation: OK — all {$rel}/**/*Test.php pass in isolation and leave no residue\n");
 		}
 		return $fail;
 	}
@@ -109,7 +109,7 @@ final class Command implements Runnable
 		);
 		if (! is_resource($proc)) {
 			@unlink($log);
-			return [ false, 'не удалось запустить phpunit' ];
+			return [ false, 'failed to start phpunit' ];
 		}
 		$code   = proc_close($proc);
 		$output = (string) file_get_contents($log);

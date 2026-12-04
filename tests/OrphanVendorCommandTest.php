@@ -66,7 +66,7 @@ final class OrphanVendorCommandTest extends TestCase
 	{
 		$this->put('vendor/acme/lib/stray.php', "<?php\n");
 		[ $rc, $out ] = $this->gate([], [], []);
-		self::assertSame(0, $rc, 'находки код выхода не меняют');
+		self::assertSame(0, $rc, 'Found files do not affect the exit code (the caller decides whether to fail)');
 		self::assertSame("vendor/acme/lib/stray.php\n", $out);
 	}
 

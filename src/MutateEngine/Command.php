@@ -8,37 +8,38 @@ use PhpParser\ParserFactory;
 use Plathix\DevBin\Runnable;
 
 /**
- * mutate-engine — Т10: приёмка «строка нужна Free сейчас» (standards/free-pro-boundary-standard.md §1).
+ * mutate-engine — T10: acceptance of “Free needs this line now” (standards/free-pro-boundary-standard.md §1).
  *
- * Для каждой функции движка Free в КОПИИ дерева применяет по одной мутации и гоняет тесты Free.
- * Мутация, после которой все тесты зелёные, — SURVIVED: строку/ветку/параметр/поле никто во Free не замечает.
+ * For each Free engine function, applies one mutation in a COPY of the tree and runs the Free tests.
+ * A mutation after which all tests are green is SURVIVED: no Free test notices the line/branch/parameter/field.
  *
- * Мутации (по AST nikic/php-parser из vendor Free, правка — по позициям в исходном тексте):
- *   body    тело функции → return <значение по умолчанию типа> / throw;
- *   branch  каждая ветка if / elseif / else, каждая рука match, каждая сторона ?: и ?? → удалена;
- *   param   каждый параметр → значение по умолчанию (присваивание в начале тела);
- *   field   каждое поле `return ['k' => …]` → удалено.
- * Пометки: `@mutation-skip` в докблоке функции — функция не мутируется; параметры из --skip-params
- * (по умолчанию `taxonomy`, Т11: таксономия в движке) не мутируются.
+ * Mutations (using the nikic/php-parser AST from Free's vendor, with edits by source-text positions):
+ *   body    function body → return <type's default value> / throw;
+ *   branch  each if / elseif / else branch, each match arm, each side of ?: and ?? → removed;
+ *   param   each parameter → default value (assignment at the start of the body);
+ *   field   each field in `return ['k' => …]` → removed.
+ * Markers: `@mutation-skip` in a function's docblock means the function is not mutated; parameters from --skip-params
+ * (by default `taxonomy`, T11: taxonomy in the engine) are not mutated.
  *
- * Использование:
+ * Usage:
  *   mutate-engine <free-root> --scope changed|pro-called|all
  *       [--functions <file>] [--out <tsv>] [--base <ref>] [--paths <a,b,…>] [--skip-params <a,b>]
  *       [--exclusions <json>] [--mode block|report] [--json <file>]
  *       [--select none|deps] [--select-depth <n>] [--skip-baseline]
- *       [--skip-tests <regex-фрагмент>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--list] [--keep-copy]
- * --select deps: мутант сначала гоняется только на тестах, ссылающихся на класс мутации и на классы,
- *   зависящие от него (до --select-depth уровней); красный → CAUGHT; зелёный → SURVIVED подтверждается полным прогоном
- *   (выбор не может породить ложный SURVIVED, только ускоряет пойманные). Выбор >60% тестов или пустой — полный прогон.
- * --mode report: выжившие не краснят шаг (код 0), но помечаются «ОТЧЁТ» в итоговой строке и сводке; block (по умолчанию) — код 1.
- * --json: машинная сводка (счётчики, минуты, строки). GITHUB_STEP_SUMMARY (если задан) получает markdown-сводку.
- * --exclusions: закрытый список исключений — JSON-массив записей {function, line, mutation, detail?, reason, approved_by};
- *   исключённая мутация не гоняется и считается отдельным счётчиком (в итоговой строке, сводке, TSV и JSON — не молча);
- *   запись, не совпавшая ни с одной мутацией существующей функции (устарела), даёт код 2.
- * --skip-baseline: не гонять тесты без мутаций (admission Free уже прогнал их на этом кандидате); красная база тогда
- *   проявится как CAUGHT всех мутантов — используйте только там, где зелёная база гарантирована.
- * Коды: 0 — все мутации пойманы (или мутировать нечего); 1 — есть SURVIVED; 2 — не может работать.
- * Исходное дерево не меняется ни при каком выходе: все правки — в копии, копия удаляется.
+ *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--list] [--keep-copy]
+ *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--list] [--keep-copy]
+ * --select deps: first runs a mutant only against tests referring to the mutation's class and classes
+ *   depending on it (up to --select-depth levels); red → CAUGHT; green → SURVIVED is confirmed by a full run
+ *   (selection cannot produce a false SURVIVED, it only speeds up caught mutations). Selection >60% of tests or empty — full run.
+ * --mode report: survivors do not fail the step (code 0), but are marked “REPORT” in the result line and summary; block (default) — code 1.
+ * --json: machine-readable summary (counts, minutes, lines). GITHUB_STEP_SUMMARY (if set) receives a Markdown summary.
+ * --exclusions: closed exclusion list — JSON array of records {function, line, mutation, detail?, reason, approved_by};
+ *   an excluded mutation is not run and is counted separately (in the result line, summary, TSV, and JSON — not silently);
+ *   a record matching no mutation of an existing function (stale) returns code 2.
+ * --skip-baseline: do not run tests without mutations (Free admission has already run them on this candidate); a red baseline then
+ *   appears as CAUGHT for all mutants — use only where a green baseline is guaranteed.
+ * Codes: 0 — all mutations caught (or nothing to mutate); 1 — there is a SURVIVED; 2 — cannot run.
+ * The original tree is unchanged on every exit: all edits are made in a copy, and the copy is removed.
  */
 final class Command implements Runnable
 {
@@ -65,18 +66,18 @@ final class Command implements Runnable
 	private function checkEnvironment(Options $o): void
 	{
 		if (!is_file($o->root . '/vendor/autoload.php')) {
-			throw new CannotRun("нет {$o->root}/vendor/autoload.php (php-parser) — не plugin-контекст Free");
+			throw new CannotRun("missing {$o->root}/vendor/autoload.php (php-parser) — not a Free plugin context");
 		}
 		require_once $o->root . '/vendor/autoload.php';
 		if (!class_exists(ParserFactory::class)) {
-			throw new CannotRun('нет nikic/php-parser в vendor Free');
+			throw new CannotRun('nikic/php-parser is missing from Free vendor');
 		}
 		if ($o->testCmd === null && !is_file($o->root . '/vendor/bin/phpunit')) {
-			throw new CannotRun('нет vendor/bin/phpunit в корне Free');
+			throw new CannotRun('vendor/bin/phpunit is missing from the Free root');
 		}
 		foreach (['rsync', 'timeout'] as $bin) {
 			if (trim((string) shell_exec('command -v ' . $bin)) === '') {
-				throw new CannotRun("нет {$bin} (NO_DEP)");
+				throw new CannotRun("{$bin} is missing (NO_DEP)");
 			}
 		}
 	}
@@ -90,7 +91,7 @@ final class Command implements Runnable
 	{
 		$testCmd = $o->testCmd ?? 'php vendor/bin/phpunit';
 		if ($o->skipTests !== null) {
-			// Тесты, красные в копии без мутаций по причине, не связанной с движком (порядок обхода каталога и т. п.).
+			// Tests that fail in the unmutated copy for a reason unrelated to the engine (directory traversal order, etc.).
 			$testCmd .= ' --filter ' . escapeshellarg('/^(?!.*(?:' . $o->skipTests . ')).*$/');
 		}
 
@@ -98,15 +99,15 @@ final class Command implements Runnable
 
 		$tsv = $o->out !== null ? fopen($o->out, 'w') : null;
 		if ($o->out !== null && $tsv === false) {
-			throw new CannotRun("не открыть --out {$o->out}");
+			throw new CannotRun("cannot open --out {$o->out}");
 		}
 		if ($tsv) {
 			fwrite($tsv, "file\tfunction\tmutation\tline\tdetail\tresult\tred_test\n");
 		}
 		if ($plan === []) {
-			fwrite($out, "mutate-engine: в scope '{$o->scope}' нет функций движка для мутации — проверять нечего\n");
-			$report->resultLine(self::EXIT_OK, 'нет функций движка в scope — проверять нечего');
-			$report->stepSummary("### Т10 мутационная приёмка: нечего проверять\n\nВ scope `{$o->scope}` нет функций движка.");
+			fwrite($out, "mutate-engine: scope '{$o->scope}' contains no engine functions to mutate — nothing to check\n");
+			$report->resultLine(self::EXIT_OK, 'scope contains no engine functions — nothing to check');
+			$report->stepSummary("### T10 mutation acceptance: nothing to check\n\nScope `{$o->scope}` contains no engine functions.");
 			return self::EXIT_OK;
 		}
 		if ($o->list) {
@@ -121,20 +122,20 @@ final class Command implements Runnable
 		$tree->prepare();
 		$runner = new TestRunner($tree, $testCmd);
 
-		// База: тесты в копии обязаны быть зелёными — иначе красный мутант ничего не доказывает.
+		// Baseline: tests in the copy must be green — otherwise a failing mutant proves nothing.
 		if (!$o->skipBaseline) {
 			[$baseRc, $baseOut] = $runner->run(1800, true);
 			if ($baseRc !== 0) {
-				throw new CannotRun("тесты в копии без мутаций красные (rc={$baseRc}) — мутации ничего не докажут:\n" . implode("\n", array_slice($baseOut, -15)), false);
+				throw new CannotRun("tests in the unmutated copy are failing (rc={$baseRc}) — mutations will prove nothing:\n" . implode("\n", array_slice($baseOut, -15)), false);
 			}
 		}
 
-		// --- прогон мутаций ---
+		// --- mutation run ---
 		$mutants   = new MutantRunner($o, $tree, $runner, $testCmd, $err);
 		$startedAt = microtime(true);
 		$rows      = [];
 		foreach ($excluded as $x) {
-			$r      = [$x['row']['file'], $x['row']['name'], $x['row']['kind'], (string) $x['row']['line'], $x['row']['detail'], 'EXCLUDED', $x['reason'] . ' (утвердил: ' . $x['approved_by'] . ')'];
+			$r      = [$x['row']['file'], $x['row']['name'], $x['row']['kind'], (string) $x['row']['line'], $x['row']['detail'], 'EXCLUDED', $x['reason'] . ' (approved by: ' . $x['approved_by'] . ')'];
 			$rows[] = $r;
 			if ($tsv) {
 				fwrite($tsv, implode("\t", $r) . "\n");
@@ -173,29 +174,29 @@ final class Command implements Runnable
 	{
 		$caught  = $total - $survived - $invalid;
 		$exCount = count($excluded);
-		fwrite($out, sprintf("mutate-engine: scope=%s мутаций=%d поймано=%d SURVIVED=%d INVALID=%d исключено=%d минут=%s режим=%s\n", $o->scope, $total, $caught, $survived, $invalid, $exCount, $minutes, $o->mode));
-		$code   = $survived > 0 ? self::EXIT_SURVIVED : self::EXIT_OK; // MUT-EXIT: SURVIVED = нарушение (код 1)
+		fwrite($out, sprintf("mutate-engine: scope=%s mutations=%d caught=%d SURVIVED=%d INVALID=%d excluded=%d minutes=%s mode=%s\n", $o->scope, $total, $caught, $survived, $invalid, $exCount, $minutes, $o->mode));
+		$code   = $survived > 0 ? self::EXIT_SURVIVED : self::EXIT_OK; // MUT-EXIT: SURVIVED = violation (code 1)
 		$report_ = false;
 		if ($code === self::EXIT_SURVIVED && $o->mode === 'report') {
 			$code    = self::EXIT_OK;
 			$report_ = true;
 		}
-		$exNote = $exCount > 0 ? "; исключено по закрытому списку: {$exCount}" : '';
+		$exNote = $exCount > 0 ? "; excluded by closed list: {$exCount}" : '';
 		$reason = $survived === 0
-			? "все {$caught} мутаций пойманы{$exNote}"
-			: ($report_ ? "ОТЧЁТ: выжило {$survived} из {$total} (шаг не блокирует)" : "выжило {$survived} из {$total}: строки, которых не замечают тесты Free") . $exNote;
+			? "all {$caught} mutations caught{$exNote}"
+			: ($report_ ? "REPORT: {$survived} of {$total} survived (step does not block)" : "{$survived} of {$total} survived: lines not noticed by Free tests") . $exNote;
 		$report->resultLine($code, $reason);
-		$summary = "### Т10 мутационная приёмка: " . ($survived === 0 ? 'ЗЕЛЁНО' : ($report_ ? 'ОТЧЁТ (не блокирует)' : 'КРАСНЫЙ')) . "\n\n"
-			. "| мутаций | поймано | выжило | INVALID | исключено | минут | режим |\n|---|---|---|---|---|---|---|\n"
+		$summary = "### T10 mutation acceptance: " . ($survived === 0 ? 'GREEN' : ($report_ ? 'REPORT (non-blocking)' : 'RED')) . "\n\n"
+			. "| mutations | caught | survived | INVALID | excluded | minutes | mode |\n|---|---|---|---|---|---|---|\n"
 			. "| {$total} | {$caught} | {$survived} | {$invalid} | {$exCount} | {$minutes} | {$o->mode} |\n";
 		if ($exCount > 0) {
-			$summary .= "\n**Исключено по закрытому списку** (не молча):\n\n";
+			$summary .= "\n**Excluded by closed list** (not silently):\n\n";
 			foreach ($excluded as $x) {
-				$summary .= "- `{$x['row']['name']}` строка {$x['row']['line']} ({$x['row']['kind']}) — {$x['reason']}; утвердил: {$x['approved_by']}\n";
+				$summary .= "- `{$x['row']['name']}` line {$x['row']['line']} ({$x['row']['kind']}) — {$x['reason']}; approved by: {$x['approved_by']}\n";
 			}
 		}
 		if ($survived > 0) {
-			$summary .= "\n**Выжившие мутации** (строка, которой не пользуется ни один тест Free):\n\n";
+			$summary .= "\n**Surviving mutations** (a line not used by any Free test):\n\n";
 			foreach ($rows as $r) {
 				if ($r[5] === 'SURVIVED') {
 					$summary .= "- `{$r[0]}:{$r[3]}` `{$r[1]}` — {$r[4]}\n";

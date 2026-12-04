@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace Plathix\DevBin\OptionWriteOrphans;
 
 /**
- * Детектор write-only `wp_options` и transient: ключ пишется через `update_option` / `add_option` /
- * `OptionWrite::ifChanged` / `update_site_option` / `set_transient` с литеральным именем, а читателя с тем же
- * литералом (`get_option` / `get_site_option` / `get_transient`) в дереве нет.
+ * Detector for write-only `wp_options` and transients: a key is written via `update_option` / `add_option` /
+ * `OptionWrite::ifChanged` / `update_site_option` / `set_transient` with a literal name, but no reader with the same
+ * literal (`get_option` / `get_site_option` / `get_transient`) exists in the tree.
  *
- * Не парсер PHP, а эвристика по литеральным аргументам плюс разбор `self::CONST` / `Class::CONST` по всему
- * просканированному дереву: сначала собирается карта «класс → константы со строковыми значениями», затем ссылки
- * разбираются по классу файла или названному классу. Неоднозначная ссылка у записи не засчитывается зелёной.
- * Предел: полностью динамическое имя ключа (`'plathix_' . $x`, `sprintf`, вызов хелпера как аргумент) не покрывается
- * ни у записи, ни у чтения.
+ * Not a PHP parser, but a heuristic based on literal arguments plus resolution of `self::CONST` / `Class::CONST`
+ * across the scanned tree: first a map of “class → constants with string values” is built, then references are
+ * resolved by the file's class or the named class. An ambiguous reference is not counted as valid for a write.
+ * Limitation: a fully dynamic key name (`'plathix_' . $x`, `sprintf`, a helper call as an argument) is not covered
+ * for either writes or reads.
  *
- * `OptionWrite::ifChanged` даёт только ключ записи: внутри обёртка сама делает `get_option` для сравнения, и
- * засчитать её чтение значило бы, что любая запись через обёртку удовлетворяет сама себя.
+ * `OptionWrite::ifChanged` contributes only the write key: internally, the wrapper itself calls `get_option` for
+ * comparison, and counting that read would mean that any write through the wrapper satisfies itself.
  */
 final class Detector
 {
@@ -24,26 +24,26 @@ final class Detector
 
 	public const SKIP_DIR_NAMES = [ 'node_modules', 'vendor', '__tests__' ];
 
-	/** Значение константы, объявленной в одном классе дважды с разными значениями. */
+	/** Value of a constant declared twice in one class with different values. */
 	public const AMBIGUOUS = 'AMBIGUOUS';
 
 	/**
-	 * Ключи без читателя, подтверждённые как намеренно write-only; у каждого записана проверенная причина.
-	 * Список по слагу плагина; у Free пуст.
+	 * Keys without readers confirmed to be intentionally write-only; each has a verified reason recorded.
+	 * Listed by plugin slug; empty for Free.
 	 *
 	 * @var array<string,array<string,string>>
 	 */
 	public const KNOWN_WRITE_ONLY = [
 		'plathix'     => [],
 		'plathix-pro' => [
-			'plathix_license_last_error' => 'write-only transient модуля License: читателя нет нигде в дереве; решение, добавить читателя или убрать запись, принадлежит контуру License, не этому детектору',
-			'plathix_preset_onboarding'  => 'читатель — Free (PresetOnboarding::getState() и shouldShowWizard()); мастер PRO пишет только значение completed; ключ привязан к константе Free тестом WizardOutcomeTest',
+			'plathix_license_last_error' => 'write-only transient of the License module: there is no reader anywhere in the tree; the decision to add a reader or remove the write belongs to the License domain, not this detector',
+			'plathix_preset_onboarding'  => 'reader is Free (PresetOnboarding::getState() and shouldShowWizard()); the PRO wizard writes only the completed value; the key is tied to the Free constant by the WizardOutcomeTest test',
 		],
 	];
 
 	/**
-	 * @return array{unresolved:list<string>,orphans:list<string>} неразобранные ссылки записи и ключи без читателя
-	 * @throws \RuntimeException файл не читается
+	 * @return array{unresolved:list<string>,orphans:list<string>} unresolved write references and keys without readers
+	 * @throws \RuntimeException if a file cannot be read
 	 */
 	public function detect(string $root, string $slug): array
 	{
@@ -111,7 +111,7 @@ final class Detector
 	{
 		$text = @file_get_contents($file);
 		if ($text === false) {
-			throw new \RuntimeException('не прочитать ' . $file);
+		throw new \RuntimeException('cannot read ' . $file);
 		}
 		return $text;
 	}
@@ -144,7 +144,7 @@ final class Detector
 				}
 			}
 		}
-		// Ссылка на литерал, не на другую ссылку: глубины один достаточно для найденной формы повторного экспорта.
+		// A reference to a literal, not another reference: one level is enough for the found re-export pattern.
 		foreach ($pending as [ $class, $const, $refClass, $refConst ]) {
 			$value = $byClass[ $refClass ][ $refConst ] ?? null;
 			if ($value !== null && $value !== self::AMBIGUOUS) {

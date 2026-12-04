@@ -6,7 +6,7 @@ namespace Plathix\DevBin\Tests;
 
 use Plathix\DevBin\Runnable;
 
-/** Запускает команду гейта с потоками в памяти и возвращает код, stdout и stderr. */
+/** Runs a gate command with in-memory streams and returns the code, stdout, and stderr. */
 final class CommandRunner
 {
 	/**
@@ -18,7 +18,7 @@ final class CommandRunner
 		$out = fopen('php://memory', 'w+');
 		$err = fopen('php://memory', 'w+');
 		if ($out === false || $err === false) {
-			throw new \RuntimeException('нет потоков в памяти');
+			throw new \RuntimeException('no in-memory streams');
 		}
 		$rc = $command->run($args, $out, $err);
 		rewind($out);

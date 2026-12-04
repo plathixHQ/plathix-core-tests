@@ -8,15 +8,15 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\PoCatalog;
 
 /**
- * Гейт полноты перевода: `check-i18n-completeness [--report-stale-baseline|--list-new] <файл.po> <baseline>`.
+ * Translation completeness gate: `check-i18n-completeness [--report-stale-baseline|--list-new] <file.po> <baseline>`.
  *
- * Непереведённая строка — запись без перевода (пустая первая форма) либо множественное число с частично
- * пустыми формами; такие строки допустимы только из baseline. Режимы: проверка (по умолчанию — новые строки
- * вне baseline и «склеенные» переводы), `--report-stale-baseline` (строки baseline, уже переведённые),
- * `--list-new` (печать новых строк, выход 0).
+ * An untranslated string is an entry without a translation (an empty first form) or a plural with partially
+ * empty forms; such strings are allowed only in the baseline. Modes: check (by default — new strings outside
+ * the baseline and “glued” translations), `--report-stale-baseline` (baseline strings already translated),
+ * `--list-new` (print new strings, exit 0).
  *
- * Выход: 0 — чисто; 1 — находки; 2 — честно выполнить нельзя (нет файла, плохие аргументы, множественные
- * числа без `nplurals` в заголовке — полноту форм не определить).
+ * Exit: 0 — clean; 1 — findings; 2 — cannot run reliably (missing file, invalid arguments, plural
+ * entries without `nplurals` in the header — form completeness cannot be determined).
  */
 final class Command implements Runnable
 {
@@ -121,10 +121,11 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * Перевод, в котором склеены два варианта: точка между буквами с заглавной после неё (слово слева — не
-	 * короче двух букв) либо повтор первых семи символов во второй трети строки.
+	 * A translation with two variants glued together: a period between letters followed by an uppercase letter
+	 * (the word on the left is at least two letters long), or the first seven characters repeated in the second
+	 * third of the string.
 	 *
-	 * @return list<string> msgid найденных записей
+	 * @return list<string> msgid values of matching entries
 	 */
 	private function glued(PoCatalog $catalog): array
 	{

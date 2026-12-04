@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Подготовка stage из отслеживаемых файлов git: исключения, зеркало, тестовые файлы, исходные ресурсы модулей.
- * Репозиторий — настоящий git во временной папке.
+ * Preparation of stage from git-tracked files: exclusions, mirror, test files, module source assets.
+ * The repository is a real git repository in a temporary directory.
  */
 final class StageTreeTest extends TestCase
 {
@@ -75,7 +75,7 @@ final class StageTreeTest extends TestCase
 		$this->commit([ 'docs/x.md' => '1', 'src/docs/keep.php' => '2', 'src/a.zip' => '3', 'Makefile' => '4', 'src/Modules/Old/legacy.php' => '5', 'src/ok.php' => '6' ]);
 		[ $rc ] = $this->stage([ '--exclude=docs', '--exclude=*.zip', '--exclude=Makefile', '--exclude=src/Modules/Old/*' ]);
 		self::assertSame(0, $rc);
-		self::assertSame([ 'src/docs/keep.php', 'src/ok.php' ], $this->staged(), 'docs исключён только в корне; *.zip — по имени в любом каталоге');
+		self::assertSame([ 'src/docs/keep.php', 'src/ok.php' ], $this->staged(), 'docs excluded only at the root; *.zip — by name in any directory');
 	}
 
 	public function testDeleteModeMirrorsAndPlainModeLeavesExtraFiles(): void
@@ -130,7 +130,7 @@ final class StageTreeTest extends TestCase
 	public function testNoGitOrNoTrackedFilesStopsTheBuild(): void
 	{
 		[ $rc, , $err ] = $this->stage();
-		self::assertSame(1, $rc, 'в репозитории нет отслеживаемых файлов');
+		self::assertSame(1, $rc, 'the repository has no tracked files');
 		self::assertStringContainsString('BUILD BLOCKED: could not obtain the list of version-controlled files', $err);
 		$plain = $this->dir . '/plain';
 		mkdir($plain);
