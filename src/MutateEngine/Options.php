@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\MutateEngine;
 
+use Plathix\DevBin\Support\PluginContext;
+
 /** Parsed and validated command-line arguments. */
 final class Options
 {
-	private const DEFAULT_PATHS = 'src/Core,src/Infrastructure,src/User,src/Contracts,src/PublicApi,src/Helpers,src/Svg,src/Loader.php';
+	/** Virtual-memory cap (KB) for the test command of every mutant: a mutant is deliberately broken code. */
+	public const DEFAULT_MEMORY_KB = 10485760;
 
 	public function __construct(
 		public readonly string $root,
@@ -29,6 +32,9 @@ final class Options
 		public readonly bool $list,
 		public readonly bool $keepCopy,
 		public readonly bool $skipBaseline,
+		/** @var list<string> paths (files or directories) left out of the scope; the profile's, never set with --paths */
+		public readonly array $exclude = [],
+		public readonly int $memoryKb = self::DEFAULT_MEMORY_KB,
 	) {
 	}
 
@@ -41,7 +47,7 @@ final class Options
 		$root  = null;
 		$opt   = [
 			'scope' => null, 'functions' => null, 'out' => null, 'base' => 'origin/main',
-			'paths' => self::DEFAULT_PATHS,
+			'paths' => null, 'memory-kb' => (string) self::DEFAULT_MEMORY_KB,
 			'skip-params' => 'taxonomy', 'skip-tests' => null, 'test-cmd' => null, 'timeout' => '180', 'max-mutants' => null, 'select' => 'none', 'select-depth' => '2', 'mode' => 'block', 'json' => null, 'exclusions' => null,
 		];
 		$flags = ['list' => false, 'keep-copy' => false, 'skip-baseline' => false];
@@ -79,13 +85,18 @@ final class Options
 		if ($opt['scope'] === 'pro-called' && $opt['functions'] === null) {
 			throw new CannotRun('--scope pro-called requires --functions <file> (the PRO side builds the list)');
 		}
+		if (preg_match('/^[1-9][0-9]*$/', (string) $opt['memory-kb']) !== 1) {
+			throw new CannotRun('--memory-kb: a positive integer (kilobytes)');
+		}
+		// Which directories hold the product's code is the product's own declaration, not the tool's list: --paths overrides it.
+		[$paths, $exclude] = $opt['paths'] !== null ? [(string) $opt['paths'], []] : self::fromProduct($root);
 		return new self(
 			$root,
 			(string) $opt['scope'],
 			$opt['functions'],
 			$opt['out'],
 			(string) $opt['base'],
-			(string) $opt['paths'],
+			$paths,
 			(string) $opt['skip-params'],
 			$opt['skip-tests'],
 			$opt['test-cmd'],
@@ -99,7 +110,31 @@ final class Options
 			$flags['list'],
 			$flags['keep-copy'],
 			$flags['skip-baseline'],
+			$exclude,
+			(int) $opt['memory-kb'],
 		);
+	}
+
+	/**
+	 * The scope of every mode is the product's own PHP: the PSR-4 roots of its composer.json minus what its package profile
+	 * (`zip-profile.json`, `dev_only_dirs`) says never ships. Both facts are the product's own, already used by its autoloader and
+	 * its release build, so the engine keeps no list of directories and has no second place that could disagree with them.
+	 *
+	 * @return array{0:string,1:list<string>} comma-separated paths and the paths left out
+	 * @throws CannotRun the product does not declare PHP directories: they are never guessed
+	 */
+	private static function fromProduct(string $root): array
+	{
+		try {
+			$context = PluginContext::detect($root);
+		} catch (\RuntimeException $e) {
+			throw new CannotRun('no --paths and the product cannot be read: ' . $e->getMessage());
+		}
+		if ($context->autoloadDirs === []) {
+			throw new CannotRun('no --paths and composer.json of the product has no autoload.psr-4 directories');
+		}
+		$devOnly = array_values(array_filter(array_map(static fn ($p): string => is_string($p) ? trim($p, '/ ') : '', (array) ($context->zip['dev_only_dirs'] ?? [])), static fn (string $p): bool => $p !== ''));
+		return [implode(',', $context->autoloadDirs), $devOnly];
 	}
 
 	/** @return list<string> */

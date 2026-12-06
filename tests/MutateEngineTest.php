@@ -225,9 +225,22 @@ PHP;
 	protected function setUp(): void
 	{
 		file_put_contents(self::$fx . '/tests/bootstrap.php', self::BOOTSTRAP);
-		foreach ([ 'tests/OtherTest.php', 'tests/Other2Test.php', 'tests/KnownRedTest.php', 'tests/FormsTest.php', 'src/Core/Forms.php' ] as $extra) {
+		foreach ([ 'tests/OtherTest.php', 'tests/Other2Test.php', 'tests/KnownRedTest.php', 'tests/FormsTest.php', 'src/Core/Forms.php', 'src/Core/Skip.php' ] as $extra) {
 			if (is_file(self::$fx . '/' . $extra)) {
 				unlink(self::$fx . '/' . $extra);
+			}
+		}
+		if (is_dir(self::$fx . '/src/Blank')) {
+			TempTree::remove(self::$fx . '/src/Blank');
+		}
+		foreach ([ 'src/Alt', 'src/Dev' ] as $dir) {
+			if (is_dir(self::$fx . '/' . $dir)) {
+				TempTree::remove(self::$fx . '/' . $dir);
+			}
+		}
+		foreach ([ 'fixture.php', 'composer.json', 'bin/zip-profile.json' ] as $file) {
+			if (is_file(self::$fx . '/' . $file)) {
+				unlink(self::$fx . '/' . $file);
 			}
 		}
 	}
@@ -258,6 +271,48 @@ PHP;
 	private function proCalled(string ...$args): array
 	{
 		return $this->engineHere('--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', ...$args);
+	}
+
+	/**
+	 * @param  array<string,string> $env
+	 * @return array{0:int,1:string}
+	 */
+	private function proCalledEnv(array $env, string ...$args): array
+	{
+		return $this->engineEnv($env, dirname(__DIR__) . '/bin/mutate-engine', self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', ...$args);
+	}
+
+	/**
+	 * A directory with a `php` that fails every `php -l` (the mutants do not build: INVALID) and passes everything else to the real PHP.
+	 * Put in front of PATH it gives an INVALID mutant without relying on a real syntax error in the engine's output.
+	 */
+	private function failingLintPath(): string
+	{
+		$dir = self::$work . '/fakephp';
+		if (! is_dir($dir)) {
+			mkdir($dir, 0700, true);
+		}
+		$bin = var_export(PHP_BINARY, true);
+		file_put_contents($dir . '/php', "#!" . PHP_BINARY . "\n<?php\nif (( \$argv[1] ?? '' ) === '-l') {\n\tfwrite(STDERR, \"fake lint: parse error\\n\");\n\texit(255);\n}\n"
+			. "passthru(implode(' ', array_map('escapeshellarg', array_merge([ {$bin} ], array_slice(\$argv, 1)))), \$rc);\nexit(\$rc);\n");
+		chmod($dir . '/php', 0700);
+		return $dir . ':' . getenv('PATH');
+	}
+
+	/**
+	 * The engine whose one class is altered by $pattern → $replacement (the diversion). The altered class is loaded before the
+	 * package autoloader, which provides the rest. Returns the launcher script of this mutant.
+	 */
+	private function mutantEngine(string $class, string $pattern, string $replacement): string
+	{
+		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/' . $class . '.php');
+		$mutated = preg_replace($pattern, $replacement, $text, -1, $count);
+		self::assertSame(1, $count, "TEST BROKEN: the diversion in {$class} was not applied");
+		$mutantFile = self::$work . "/Mutant{$class}.php";
+		file_put_contents($mutantFile, (string) $mutated);
+		$launcher = self::$work . "/mutant-{$class}-engine.php";
+		file_put_contents($launcher, "<?php\nrequire " . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ";\nrequire " . var_export($mutantFile, true) . ";\nexit((new \\Plathix\\DevBin\\MutateEngine\\Command())->run(array_slice(\$argv, 1), STDOUT, STDERR));\n");
+		return $launcher;
 	}
 
 	private function fns(string ...$names): void
@@ -450,6 +505,52 @@ PHP;
 		}
 	}
 
+	public function testAChangeWithoutPhpIsNothingToCheckNotAFailure(): void
+	{
+		$git = function (string ...$args): void {
+			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			self::assertSame(0, $r['code'], $r['output']);
+		};
+		$git('init', '-q', '.');
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'base');
+		file_put_contents(self::$fx . '/notes.txt', "a change that is not PHP\n");
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'docs only');
+		try {
+			[ $rc, $out ] = $this->engineHere('--paths', 'src/Core', '--scope', 'changed', '--base', 'HEAD~1', '--test-cmd', self::$testCmd);
+			self::assertSame(0, $rc, 'a pull request that changes no PHP has nothing to mutate and must not fail the step: ' . $out);
+			self::assertStringContainsString('nothing to check', $out);
+			[ $rc ] = $this->engineHere('--paths', 'src/Core', '--scope', 'changed', '--base', 'no-such-ref', '--test-cmd', self::$testCmd);
+			self::assertSame(2, $rc, 'an unknown base is still a refusal, not "nothing to check"');
+		} finally {
+			TempTree::remove(self::$fx . '/.git');
+			@unlink(self::$fx . '/notes.txt');
+		}
+	}
+
+	public function testDiversionEmptyDiffIsAFailureIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('Scope', '/if \(\$diffRc !== 0\) \{/', 'if ($diffLines === []) {');
+		$git    = function (string ...$args): void {
+			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			self::assertSame(0, $r['code'], $r['output']);
+		};
+		$git('init', '-q', '.');
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'base');
+		file_put_contents(self::$fx . '/notes.txt', "x\n");
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'docs only');
+		try {
+			[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--scope', 'changed', '--base', 'HEAD~1', '--test-cmd', self::$testCmd);
+			self::assertSame(2, $rc, 'with an empty diff taken for a failure the step is red — D-ENG12: testAChangeWithoutPhpIsNothingToCheckNotAFailure turns red on it');
+		} finally {
+			TempTree::remove(self::$fx . '/.git');
+			@unlink(self::$fx . '/notes.txt');
+		}
+	}
+
 	public function testFormsOfPhp(): void
 	{
 		file_put_contents(self::$fx . '/src/Core/Forms.php', self::FORMS);
@@ -496,6 +597,73 @@ PHP;
 		self::assertNotEmpty($braceless, 'braceless if: no verdict');
 	}
 
+	public function testInvalidMutantIsAViolationInBlockModeAndOnlyReportedInReportMode(): void
+	{
+		$this->fns('Fix\Core\Calc::tight');
+		$env = [ 'PATH' => $this->failingLintPath() ];
+		[ $rc, $out ] = $this->proCalledEnv($env, '--mode', 'block');
+		self::assertSame(1, $rc, 'a mutant that does not build means the place was not checked: not green — ' . substr($out, 0, 1200));
+		self::assertMatchesRegularExpression('/INVALID=[1-9]/', $out);
+		self::assertStringContainsString('not checked', $out);
+		self::assertSame(0, $this->proCalledEnv($env, '--mode', 'report')[0], 'report mode does not block');
+	}
+
+	public function testEmptyScopeAllIsRefusedNotGreen(): void
+	{
+		mkdir(self::$fx . '/src/Blank', 0700, true);
+		file_put_contents(self::$fx . '/src/Blank/Nothing.php', "<?php\n\nnamespace Fix\\Blank;\n\nfinal class Nothing\n{\n}\n");
+		[ $rc, $out ] = $this->engineHere('--paths', 'src/Blank', '--scope', 'all', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, '“nothing to check” on a full scan means wrong paths, not success — ' . substr($out, 0, 600));
+		self::assertStringContainsString('scope all gave no engine function', $out);
+	}
+
+	public function testMutationSkipNeedsAReasonAndTheReasonIsShown(): void
+	{
+		$write = static function (string $doc): void {
+			file_put_contents(self::$fx . '/src/Core/Skip.php', "<?php\n\nnamespace Fix\\Core;\n\nfinal class Skip\n{\n\t{$doc}\n\tpublic function one(int \$a): int\n\t{\n\t\treturn \$a + 1;\n\t}\n}\n");
+		};
+		$this->fns('Fix\Core\Skip::one', 'Fix\Core\Calc::tight');
+		$write('/** @mutation-skip */');
+		[ $rc, $out ] = $this->proCalled();
+		self::assertSame(2, $rc, substr($out, 0, 600));
+		self::assertStringContainsString('@mutation-skip without a reason', $out);
+
+		$write('/** @mutation-skip equivalent: the sum is symmetric */');
+		$summary = self::$work . '/step-summary.md';
+		@unlink($summary);
+		[ $rc, $out ] = $this->proCalledEnv([ 'GITHUB_STEP_SUMMARY' => $summary ]);
+		self::assertLessThanOrEqual(1, $rc, substr($out, 0, 600));
+		$text = (string) @file_get_contents($summary);
+		self::assertStringContainsString('Functions under @mutation-skip', $text);
+		self::assertStringContainsString('equivalent: the sum is symmetric', $text);
+	}
+
+	public function testDiversionInvalidNotAViolationIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('Command', '/\(\$survived > 0 \|\| \$invalid > 0\) \? self::EXIT_SURVIVED/', '\$survived > 0 ? self::EXIT_SURVIVED');
+		$this->fns('Fix\Core\Calc::tight');
+		[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt');
+		self::assertSame(0, $rc, 'without “INVALID = violation” the run of the invalid mutants is green — D-ENG1: the check of code 1 turns red on this diversion');
+	}
+
+	public function testDiversionEmptyScopeAllGreenIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('Command', "/\\\$plan === \\[\\] && \\\$o->scope === 'all'/", 'false');
+		mkdir(self::$fx . '/src/Blank', 0700, true);
+		file_put_contents(self::$fx . '/src/Blank/Nothing.php', "<?php\n\nnamespace Fix\\Blank;\n\nfinal class Nothing\n{\n}\n");
+		$r = Process::run([ 'php', $mutant, self::$fx, '--paths', 'src/Blank', '--scope', 'all', '--test-cmd', self::$testCmd ]);
+		self::assertSame(0, $r['code'], 'without the refusal an empty full scan is green — D-ENG2: the check of code 2 turns red on this diversion');
+	}
+
+	public function testDiversionMutationSkipWithoutReasonAcceptedIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('MutationBuilder', "/if \\(!preg_match\\('\\/@mutation-skip/", "if (false && !preg_match('/@mutation-skip");
+		file_put_contents(self::$fx . '/src/Core/Skip.php', "<?php\n\nnamespace Fix\\Core;\n\nfinal class Skip\n{\n\t/** @mutation-skip */\n\tpublic function one(int \$a): int\n\t{\n\t\treturn \$a + 1;\n\t}\n}\n");
+		$this->fns('Fix\Core\Skip::one', 'Fix\Core\Calc::tight');
+		$r = Process::run([ 'php', $mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt' ]);
+		self::assertNotSame(2, $r['code'], 'without the reason check a bare tag is accepted — D-ENG3: the check of code 2 turns red on this diversion');
+	}
+
 	public function testSkipTestsKnownRed(): void
 	{
 		file_put_contents(self::$fx . '/tests/KnownRedTest.php', self::KNOWN_RED);
@@ -507,7 +675,7 @@ PHP;
 	public function testDiversionSurvivedIsNotAViolationIsNoticed(): void
 	{
 		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/Command.php');
-		$mutated = preg_replace('/^(\t\t\$code\s+= )\$survived > 0 \? self::EXIT_SURVIVED : self::EXIT_OK; \/\/ MUT-EXIT.*$/m', '$1self::EXIT_OK;', $text, -1, $count);
+		$mutated = preg_replace('/^(\t\t\$code\s+= )\(\$survived > 0 \|\| \$invalid > 0\) \? self::EXIT_SURVIVED : self::EXIT_OK; \/\/ MUT-EXIT.*$/m', '$1self::EXIT_OK;', $text, -1, $count);
 		self::assertSame(1, $count, 'TEST BROKEN: D-MUT10 diversion was not applied');
 		// The mutant Command is loaded before the real one: the engine's other classes come from the package autoloader.
 		$mutantFile = self::$work . '/MutantCommand.php';
@@ -517,6 +685,133 @@ PHP;
 		$this->fns('Fix\Core\Calc::sign');
 		[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt');
 		self::assertSame(0, $rc, 'without “SURVIVED = violation”, code 0 — check 1 turns red on this diversion');
+	}
+
+	private const ALT = <<<'PHP'
+<?php
+namespace Fix\Alt;
+
+class Thing
+{
+	public function ten(): int
+	{
+		return 10;
+	}
+}
+
+PHP;
+
+	/**
+	 * Makes the fixture product declare its PHP the way a real one does: PSR-4 roots in composer.json, a main plugin file, and a
+	 * package profile that says which directories never ship. The engine takes its scope from these, nowhere else.
+	 *
+	 * @param array<string,string> $psr4
+	 * @param list<string>         $devOnly
+	 */
+	private function product(array $psr4, array $devOnly = []): void
+	{
+		if (! is_dir(self::$fx . '/bin')) {
+			mkdir(self::$fx . '/bin', 0700, true);
+		}
+		file_put_contents(self::$fx . '/fixture.php', "<?php\n/**\n * Plugin Name: Fixture\n */\n");
+		file_put_contents(self::$fx . '/composer.json', (string) json_encode([ 'autoload' => [ 'psr-4' => $psr4 ] ]));
+		file_put_contents(self::$fx . '/bin/zip-profile.json', (string) json_encode([ 'dev_only_dirs' => $devOnly ]));
+		foreach ([ 'src/Alt', 'src/Dev' ] as $dir) {
+			if (! is_dir(self::$fx . '/' . $dir)) {
+				mkdir(self::$fx . '/' . $dir, 0700, true);
+			}
+		}
+		file_put_contents(self::$fx . '/src/Alt/Thing.php', self::ALT);
+		file_put_contents(self::$fx . '/src/Dev/Forms.php', str_replace('namespace Fix\Core;', 'namespace Fix\Dev;', self::FORMS));
+	}
+
+	public function testTheScopeIsTheProductsOwnAutoloadedPhp(): void
+	{
+		$this->product([ 'Fix\\Alt\\' => 'src/Alt/' ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString("src/Alt/Thing.php\tFix\\Alt\\Thing::ten", $out, 'a directory the product autoloads is mutated');
+		self::assertStringNotContainsString('src/Core/', $out, 'a directory it does not autoload is not');
+		[ $rc, $changed ] = $this->engineHere('--scope', 'changed', '--base', 'HEAD', '--list', '--test-cmd', self::$testCmd);
+		self::assertStringNotContainsString('no autoload', $changed, 'every mode reads the same declaration');
+	}
+
+	public function testWhatThePackageProfileSaysNeverShipsIsNotMutated(): void
+	{
+		$this->product([ 'Fix\\' => 'src/' ], [ 'src/Dev' ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString('src/Core/Calc.php', $out);
+		self::assertStringContainsString('src/Alt/Thing.php', $out);
+		self::assertStringNotContainsString('src/Dev/Forms.php', $out, 'a dev-only directory is not part of the product');
+		self::assertSame(1, substr_count($out, "src/Alt/Thing.php\tFix\\Alt\\Thing::ten\tbody\t"), 'nested PSR-4 roots do not count a file twice');
+	}
+
+	public function testNestedAutoloadRootsCountAFileOnce(): void
+	{
+		$this->product([ 'Fix\\' => 'src/', 'Fix\\Alt\\' => 'src/Alt/' ], [ 'src/Dev' ]);
+		[ , $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(1, substr_count($out, "src/Alt/Thing.php\tFix\\Alt\\Thing::ten\tbody\t"));
+	}
+
+	public function testExplicitPathsOverrideTheDeclaration(): void
+	{
+		$this->product([ 'Fix\\Alt\\' => 'src/Alt/' ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--paths', 'src/Core/Calc.php', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString('src/Core/Calc.php', $out);
+		self::assertStringNotContainsString('src/Alt/', $out);
+	}
+
+	public function testWithoutPathsAndWithoutADeclarationTheEngineRefusesInsteadOfGuessing(): void
+	{
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, $out);
+		self::assertStringContainsString('no --paths', $out);
+
+		$this->product([]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, 'a product that autoloads no directory has no scope: ' . $out);
+		self::assertStringContainsString('autoload.psr-4', $out);
+	}
+
+	public function testTheTestCommandRunsUnderTheMemoryCap(): void
+	{
+		$script = self::$work . '/cap.php';
+		file_put_contents($script, "<?php\nfile_put_contents(" . var_export(self::$work . '/cap.txt', true) . ", trim((string) shell_exec('ulimit -v')));\nexit(0);\n");
+		@unlink(self::$work . '/cap.txt');
+		$this->fns('Fix\Core\Calc::tight');
+		$this->engineHere('--paths', 'src/Core', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', '--test-cmd', 'php ' . $script, '--memory-kb', '3145728', '--max-mutants', '1', '--mode', 'report', '--timeout', '60');
+		self::assertSame('3145728', is_file(self::$work . '/cap.txt') ? (string) file_get_contents(self::$work . '/cap.txt') : 'the test command did not run');
+		[ $rc ] = $this->engineHere('--paths', 'src/Core', '--scope', 'all', '--memory-kb', 'lots', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, 'a memory cap that is not a number is refused');
+	}
+
+	public function testDiversionDeclarationIgnoredIsNoticed(): void
+	{
+		$this->product([ 'Fix\\Alt\\' => 'src/Alt/' ]);
+		$mutant = $this->mutantEngine('Options', '/self::fromProduct\(\$root\)/', "[ 'src/Core', [] ]");
+		[ , $out ] = $this->engine($mutant, self::$fx, '--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertStringNotContainsString('src/Alt/Thing.php', $out, 'the diversion ignores the declaration — D-ENG8: testTheScopeIsTheProductsOwnAutoloadedPhp turns red on it');
+	}
+
+	public function testDiversionDevOnlyIgnoredIsNoticed(): void
+	{
+		$this->product([ 'Fix\\' => 'src/' ], [ 'src/Dev' ]);
+		$mutant = $this->mutantEngine('Planner', '/\$this->o->exclude\)/', '[])');
+		[ , $out ] = $this->engine($mutant, self::$fx, '--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertStringContainsString('src/Dev/Forms.php', $out, 'the diversion drops the dev-only list — D-ENG9: testWhatThePackageProfileSaysNeverShipsIsNotMutated turns red on it');
+	}
+
+	public function testDiversionMemoryCapRemovedIsNoticed(): void
+	{
+		$script = self::$work . '/cap2.php';
+		file_put_contents($script, "<?php\nfile_put_contents(" . var_export(self::$work . '/cap2.txt', true) . ", trim((string) shell_exec('ulimit -v')));\nexit(0);\n");
+		@unlink(self::$work . '/cap2.txt');
+		$mutant = $this->mutantEngine('TestRunner', "/' && ulimit -v ' \\. \\\$this->memoryKb \\. ' && TMPDIR=' \\./", "' && TMPDIR=' .");
+		$this->fns('Fix\Core\Calc::tight');
+		$this->engine($mutant, self::$fx, '--paths', 'src/Core', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', '--test-cmd', 'php ' . $script, '--memory-kb', '3145728', '--max-mutants', '1', '--mode', 'report', '--timeout', '60');
+		self::assertNotSame('3145728', is_file(self::$work . '/cap2.txt') ? (string) file_get_contents(self::$work . '/cap2.txt') : '', 'the diversion removes the cap — D-ENG10: testTheTestCommandRunsUnderTheMemoryCap turns red on it');
 	}
 
 	public function testARealFreeFunctionBodyMutationIsCaughtAndTheSourceIsUntouched(): void
