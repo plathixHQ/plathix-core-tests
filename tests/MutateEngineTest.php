@@ -481,7 +481,7 @@ PHP;
 	public function testChangedScopePicksOnlyTheChangedFunction(): void
 	{
 		$git = function (string ...$args): void {
-			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			$r = Process::isolatedGit(self::$fx, array_values(array_merge([ '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
 			self::assertSame(0, $r['code'], $r['output']);
 		};
 		$calc  = self::$fx . '/src/Core/Calc.php';
@@ -508,7 +508,7 @@ PHP;
 	public function testAChangeWithoutPhpIsNothingToCheckNotAFailure(): void
 	{
 		$git = function (string ...$args): void {
-			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			$r = Process::isolatedGit(self::$fx, array_values(array_merge([ '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
 			self::assertSame(0, $r['code'], $r['output']);
 		};
 		$git('init', '-q', '.');
@@ -533,7 +533,7 @@ PHP;
 	{
 		$mutant = $this->mutantEngine('Scope', '/if \(\$diffRc !== 0\) \{/', 'if ($diffLines === []) {');
 		$git    = function (string ...$args): void {
-			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			$r = Process::isolatedGit(self::$fx, array_values(array_merge([ '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
 			self::assertSame(0, $r['code'], $r['output']);
 		};
 		$git('init', '-q', '.');
