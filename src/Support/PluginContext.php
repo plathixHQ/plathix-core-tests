@@ -8,7 +8,7 @@ namespace Plathix\DevBin\Support;
  * Plugin context by repository root: the slug is the name of the main file (the only `*.php` in the root
  * with a `Plugin Name:` header); product-specific differences come from its `bin/product-profile.json` profile
  * (`keys_owner_file` — missing key: no key owner; `version_constant`, `readme_stable_tag` — missing key: null);
- * the package contents come from the same product's `bin/zip-profile.json`; `mutation` is the profile key of the mutation tools. The package contains no knowledge of specific products.
+ * the package contents come from the same product's `bin/zip-profile.json` and the PHP directories come from its `composer.json` autoload. The package contains no knowledge of specific products.
  */
 final class PluginContext
 {
@@ -20,8 +20,8 @@ final class PluginContext
 		public readonly ?bool $readmeStableTag = null,
 		/** @var array<string,mixed> `bin/zip-profile.json`: package contents (paths, roles, allowed directories) */
 		public readonly array $zip = [],
-		/** @var array<string,mixed> the `mutation` key of `bin/product-profile.json`: what the mutation tools may know about the product */
-		public readonly array $mutation = [],
+		/** @var list<string> directories the product's own `composer.json` autoloads PHP from (`autoload.psr-4`), relative to the root */
+		public readonly array $autoloadDirs = [],
 	) {
 	}
 
@@ -41,11 +41,32 @@ final class PluginContext
 				$stable  = is_array($profile) && is_bool($profile['readme_stable_tag'] ?? null) ? $profile['readme_stable_tag'] : null;
 				$zipData = json_decode((string) @file_get_contents(rtrim($root, '/') . '/bin/zip-profile.json'), true);
 				$zip     = is_array($zipData) ? $zipData : [];
-				$mutation = is_array($profile) && is_array($profile['mutation'] ?? null) ? $profile['mutation'] : [];
-				return new self(rtrim($root, '/'), $slug, $owner, $const, $stable, $zip, $mutation);
+				return new self(rtrim($root, '/'), $slug, $owner, $const, $stable, $zip, self::autoloadDirs(rtrim($root, '/')));
 			}
 		}
 		throw new \RuntimeException('main plugin file not found (no *.php with a "Plugin Name:" header) in ' . $root);
+	}
+
+	/**
+	 * Directories of the product's PHP code: the PSR-4 roots of its `composer.json`. The product already declares them for the
+	 * autoloader, so nothing here is a list of ours that could drift from it.
+	 *
+	 * @return list<string>
+	 */
+	private static function autoloadDirs(string $root): array
+	{
+		$composer = json_decode((string) @file_get_contents($root . '/composer.json'), true);
+		$psr4     = is_array($composer) && is_array($composer['autoload']['psr-4'] ?? null) ? $composer['autoload']['psr-4'] : [];
+		$dirs     = [];
+		foreach ($psr4 as $paths) {
+			foreach ((array) $paths as $p) {
+				$p = trim((string) $p, '/ ');
+				if ($p !== '' && ! str_starts_with($p, 'vendor/') && is_dir($root . '/' . $p)) {
+					$dirs[] = $p;
+				}
+			}
+		}
+		return array_values(array_unique($dirs));
 	}
 
 	public function mainFile(): string

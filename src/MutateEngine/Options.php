@@ -88,8 +88,8 @@ final class Options
 		if (preg_match('/^[1-9][0-9]*$/', (string) $opt['memory-kb']) !== 1) {
 			throw new CannotRun('--memory-kb: a positive integer (kilobytes)');
 		}
-		// Which directories hold the product's engine code is the product's data, not the tool's: --paths overrides it.
-		[$paths, $exclude] = $opt['paths'] !== null ? [(string) $opt['paths'], []] : self::fromProfile($root, (string) $opt['scope']);
+		// Which directories hold the product's code is the product's own declaration, not the tool's list: --paths overrides it.
+		[$paths, $exclude] = $opt['paths'] !== null ? [(string) $opt['paths'], []] : self::fromProduct($root);
 		return new self(
 			$root,
 			(string) $opt['scope'],
@@ -116,25 +116,25 @@ final class Options
 	}
 
 	/**
-	 * Paths of the scope from `mutation.php.<all|changed>` of the product profile (`changed` for the changed-lines scope, `all`
-	 * for the others).
+	 * The scope of every mode is the product's own PHP: the PSR-4 roots of its composer.json minus what its package profile
+	 * (`zip-profile.json`, `dev_only_dirs`) says never ships. Both facts are the product's own, already used by its autoloader and
+	 * its release build, so the engine keeps no list of directories and has no second place that could disagree with them.
 	 *
 	 * @return array{0:string,1:list<string>} comma-separated paths and the paths left out
-	 * @throws CannotRun the profile does not name the paths: they are never guessed
+	 * @throws CannotRun the product does not declare PHP directories: they are never guessed
 	 */
-	private static function fromProfile(string $root, string $scope): array
+	private static function fromProduct(string $root): array
 	{
-		$key = $scope === 'changed' ? 'changed' : 'all';
 		try {
-			$set = PluginContext::detect($root)->mutation['php'][$key] ?? null;
+			$context = PluginContext::detect($root);
 		} catch (\RuntimeException $e) {
-			throw new CannotRun('no --paths and the product profile cannot be read: ' . $e->getMessage());
+			throw new CannotRun('no --paths and the product cannot be read: ' . $e->getMessage());
 		}
-		$strings = static fn ($v): bool => is_array($v) && array_filter($v, static fn ($x): bool => !is_string($x) || trim($x) === '') === [];
-		if (!is_array($set) || !$strings($set['paths'] ?? null) || $set['paths'] === [] || !$strings($set['exclude'] ?? [])) {
-			throw new CannotRun("no --paths and bin/product-profile.json has no mutation.php.{$key}.paths (a non-empty list) with an optional exclude list");
+		if ($context->autoloadDirs === []) {
+			throw new CannotRun('no --paths and composer.json of the product has no autoload.psr-4 directories');
 		}
-		return [implode(',', array_map('trim', $set['paths'])), array_values(array_map(static fn (string $p): string => trim($p, '/ '), $set['exclude'] ?? []))];
+		$devOnly = array_values(array_filter(array_map(static fn ($p): string => is_string($p) ? trim($p, '/ ') : '', (array) ($context->zip['dev_only_dirs'] ?? [])), static fn (string $p): bool => $p !== ''));
+		return [implode(',', $context->autoloadDirs), $devOnly];
 	}
 
 	/** @return list<string> */

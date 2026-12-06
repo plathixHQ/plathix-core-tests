@@ -28,7 +28,8 @@ final class Scope
 				}
 			}
 		}
-		$files = array_values(array_filter($files, static function (string $f) use ($exclude): bool {
+		// PSR-4 roots may nest (`src/` and `src/Modules/`): a file reached through two of them is one file.
+		$files = array_values(array_filter(array_unique($files), static function (string $f) use ($exclude): bool {
 			foreach ($exclude as $e) {
 				if ($f === $e || str_starts_with($f, $e . '/')) {
 					return false;

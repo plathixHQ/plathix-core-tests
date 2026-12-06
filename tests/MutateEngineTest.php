@@ -233,12 +233,12 @@ PHP;
 		if (is_dir(self::$fx . '/src/Blank')) {
 			TempTree::remove(self::$fx . '/src/Blank');
 		}
-		foreach ([ 'src/Alt' ] as $dir) {
+		foreach ([ 'src/Alt', 'src/Dev' ] as $dir) {
 			if (is_dir(self::$fx . '/' . $dir)) {
 				TempTree::remove(self::$fx . '/' . $dir);
 			}
 		}
-		foreach ([ 'fixture.php', 'bin/product-profile.json' ] as $file) {
+		foreach ([ 'fixture.php', 'composer.json', 'bin/zip-profile.json' ] as $file) {
 			if (is_file(self::$fx . '/' . $file)) {
 				unlink(self::$fx . '/' . $file);
 			}
@@ -656,66 +656,77 @@ class Thing
 PHP;
 
 	/**
-	 * Gives the fixture product a main plugin file and a profile whose `mutation.php` is $php: the engine takes the directories of
-	 * its scope from there, nowhere else.
+	 * Makes the fixture product declare its PHP the way a real one does: PSR-4 roots in composer.json, a main plugin file, and a
+	 * package profile that says which directories never ship. The engine takes its scope from these, nowhere else.
 	 *
-	 * @param array<string,mixed> $php
+	 * @param array<string,string> $psr4
+	 * @param list<string>         $devOnly
 	 */
-	private function profile(array $php): void
+	private function product(array $psr4, array $devOnly = []): void
 	{
 		if (! is_dir(self::$fx . '/bin')) {
 			mkdir(self::$fx . '/bin', 0700, true);
 		}
 		file_put_contents(self::$fx . '/fixture.php', "<?php\n/**\n * Plugin Name: Fixture\n */\n");
-		file_put_contents(self::$fx . '/bin/product-profile.json', (string) json_encode([ 'mutation' => [ 'php' => $php ] ]));
-		if (! is_dir(self::$fx . '/src/Alt')) {
-			mkdir(self::$fx . '/src/Alt', 0700, true);
+		file_put_contents(self::$fx . '/composer.json', (string) json_encode([ 'autoload' => [ 'psr-4' => $psr4 ] ]));
+		file_put_contents(self::$fx . '/bin/zip-profile.json', (string) json_encode([ 'dev_only_dirs' => $devOnly ]));
+		foreach ([ 'src/Alt', 'src/Dev' ] as $dir) {
+			if (! is_dir(self::$fx . '/' . $dir)) {
+				mkdir(self::$fx . '/' . $dir, 0700, true);
+			}
 		}
 		file_put_contents(self::$fx . '/src/Alt/Thing.php', self::ALT);
-		file_put_contents(self::$fx . '/src/Core/Forms.php', self::FORMS);
+		file_put_contents(self::$fx . '/src/Dev/Forms.php', str_replace('namespace Fix\Core;', 'namespace Fix\Dev;', self::FORMS));
 	}
 
-	public function testTheScopeDirectoriesComeFromTheProductProfile(): void
+	public function testTheScopeIsTheProductsOwnAutoloadedPhp(): void
 	{
-		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
+		$this->product([ 'Fix\\Alt\\' => 'src/Alt/' ]);
 		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
 		self::assertSame(0, $rc, $out);
-		self::assertStringContainsString("src/Alt/Thing.php\tFix\\Alt\\Thing::ten", $out, 'the directory named by the profile is mutated');
-		self::assertStringNotContainsString('src/Core/', $out, 'a directory the profile does not name is not');
+		self::assertStringContainsString("src/Alt/Thing.php\tFix\\Alt\\Thing::ten", $out, 'a directory the product autoloads is mutated');
+		self::assertStringNotContainsString('src/Core/', $out, 'a directory it does not autoload is not');
+		[ $rc, $changed ] = $this->engineHere('--scope', 'changed', '--base', 'HEAD', '--list', '--test-cmd', self::$testCmd);
+		self::assertStringNotContainsString('no autoload', $changed, 'every mode reads the same declaration');
 	}
 
-	public function testTheProfileExcludeLeavesPathsOutOfTheScope(): void
+	public function testWhatThePackageProfileSaysNeverShipsIsNotMutated(): void
 	{
-		$this->profile([ 'all' => [ 'paths' => [ 'src/Core' ], 'exclude' => [ 'src/Core/Forms.php' ] ] ]);
+		$this->product([ 'Fix\\' => 'src/' ], [ 'src/Dev' ]);
 		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
 		self::assertSame(0, $rc, $out);
 		self::assertStringContainsString('src/Core/Calc.php', $out);
-		self::assertStringNotContainsString('src/Core/Forms.php', $out, 'an excluded file is not mutated');
+		self::assertStringContainsString('src/Alt/Thing.php', $out);
+		self::assertStringNotContainsString('src/Dev/Forms.php', $out, 'a dev-only directory is not part of the product');
+		self::assertSame(1, substr_count($out, "src/Alt/Thing.php\tFix\\Alt\\Thing::ten\tbody\t"), 'nested PSR-4 roots do not count a file twice');
 	}
 
-	public function testExplicitPathsOverrideTheProfile(): void
+	public function testNestedAutoloadRootsCountAFileOnce(): void
 	{
-		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
+		$this->product([ 'Fix\\' => 'src/', 'Fix\\Alt\\' => 'src/Alt/' ], [ 'src/Dev' ]);
+		[ , $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(1, substr_count($out, "src/Alt/Thing.php\tFix\\Alt\\Thing::ten\tbody\t"));
+	}
+
+	public function testExplicitPathsOverrideTheDeclaration(): void
+	{
+		$this->product([ 'Fix\\Alt\\' => 'src/Alt/' ]);
 		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--paths', 'src/Core/Calc.php', '--list', '--test-cmd', self::$testCmd);
 		self::assertSame(0, $rc, $out);
 		self::assertStringContainsString('src/Core/Calc.php', $out);
 		self::assertStringNotContainsString('src/Alt/', $out);
 	}
 
-	public function testWithoutPathsAndWithoutAProfileTheEngineRefusesInsteadOfGuessing(): void
+	public function testWithoutPathsAndWithoutADeclarationTheEngineRefusesInsteadOfGuessing(): void
 	{
 		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
 		self::assertSame(2, $rc, $out);
 		self::assertStringContainsString('no --paths', $out);
 
-		$this->profile([ 'all' => [ 'paths' => [] ] ]);
+		$this->product([]);
 		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
-		self::assertSame(2, $rc, 'an empty list of paths is not a scope: ' . $out);
-
-		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
-		[ $rc, $out ] = $this->engineHere('--scope', 'changed', '--base', 'HEAD', '--list', '--test-cmd', self::$testCmd);
-		self::assertSame(2, $rc, 'the changed scope reads its own key, not the all one: ' . $out);
-		self::assertStringContainsString('mutation.php.changed', $out);
+		self::assertSame(2, $rc, 'a product that autoloads no directory has no scope: ' . $out);
+		self::assertStringContainsString('autoload.psr-4', $out);
 	}
 
 	public function testTheTestCommandRunsUnderTheMemoryCap(): void
@@ -730,20 +741,20 @@ PHP;
 		self::assertSame(2, $rc, 'a memory cap that is not a number is refused');
 	}
 
-	public function testDiversionProfileIgnoredIsNoticed(): void
+	public function testDiversionDeclarationIgnoredIsNoticed(): void
 	{
-		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
-		$mutant = $this->mutantEngine('Options', '/self::fromProfile\(\$root, \(string\) \$opt\[\'scope\'\]\)/', "[ 'src/Core', [] ]");
+		$this->product([ 'Fix\\Alt\\' => 'src/Alt/' ]);
+		$mutant = $this->mutantEngine('Options', '/self::fromProduct\(\$root\)/', "[ 'src/Core', [] ]");
 		[ , $out ] = $this->engine($mutant, self::$fx, '--scope', 'all', '--list', '--test-cmd', self::$testCmd);
-		self::assertStringNotContainsString('src/Alt/Thing.php', $out, 'the diversion ignores the profile — D-ENG8: testTheScopeDirectoriesComeFromTheProductProfile turns red on it');
+		self::assertStringNotContainsString('src/Alt/Thing.php', $out, 'the diversion ignores the declaration — D-ENG8: testTheScopeIsTheProductsOwnAutoloadedPhp turns red on it');
 	}
 
-	public function testDiversionExcludeIgnoredIsNoticed(): void
+	public function testDiversionDevOnlyIgnoredIsNoticed(): void
 	{
-		$this->profile([ 'all' => [ 'paths' => [ 'src/Core' ], 'exclude' => [ 'src/Core/Forms.php' ] ] ]);
+		$this->product([ 'Fix\\' => 'src/' ], [ 'src/Dev' ]);
 		$mutant = $this->mutantEngine('Planner', '/\$this->o->exclude\)/', '[])');
 		[ , $out ] = $this->engine($mutant, self::$fx, '--scope', 'all', '--list', '--test-cmd', self::$testCmd);
-		self::assertStringContainsString('src/Core/Forms.php', $out, 'the diversion drops the exclude list — D-ENG9: testTheProfileExcludeLeavesPathsOutOfTheScope turns red on it');
+		self::assertStringContainsString('src/Dev/Forms.php', $out, 'the diversion drops the dev-only list — D-ENG9: testWhatThePackageProfileSaysNeverShipsIsNotMutated turns red on it');
 	}
 
 	public function testDiversionMemoryCapRemovedIsNoticed(): void

@@ -10,7 +10,8 @@ use Plathix\DevBin\Support\Process;
 
 /**
  * `js-mutate` and `js-mutate-canary` of core-bin, run as external programs on a fixture product that is NOT the Free plugin
- * (its code lives in `web/js`, not `resources/js`): whatever the tools know about a product comes from its profile and its root.
+ * (its code lives in `web/js`, not `resources/js`): the tools keep no list of a product's directories — the mutated set is the build
+ * graph and the canary builds its own throw-away product, so a product needs no profile key and no directory for them.
  * The product borrows the real jest, babel and webpack of the plugin checkout (PLX_FREE_ROOT, `node_modules` linked), so the
  * mutator runs against a real test runner, never a stub.
  *
@@ -38,9 +39,7 @@ final class JsMutateTest extends TestCase
 		}
 		self::$work    = sys_get_temp_dir() . '/plx-test-jsmutate-' . bin2hex(random_bytes(4));
 		self::$product = self::$work . '/product';
-		foreach ([ 'bin', 'web/js/__tests__' ] as $dir) {
-			mkdir(self::$product . '/' . $dir, 0700, true);
-		}
+		mkdir(self::$product . '/web/js/__tests__', 0700, true);
 		symlink(self::$free . '/node_modules', self::$product . '/node_modules');
 		file_put_contents(self::$product . '/package.json', '{"name":"fixture","version":"1.0.0","private":true}');
 		file_put_contents(self::$product . '/babel.config.js', "module.exports = { presets: [ require.resolve( '@wordpress/babel-preset-default' ) ] };\n");
@@ -48,7 +47,6 @@ final class JsMutateTest extends TestCase
 		file_put_contents(self::$product . '/webpack.config.js', "const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );\nmodule.exports = { ...defaultConfig, entry: { main: './web/js/main.js' } };\n");
 		file_put_contents(self::$product . '/web/js/main.js', "export function double( v ) {\n\treturn v * 2;\n}\n");
 		file_put_contents(self::$product . '/web/js/__tests__/main.test.js', "import { double } from '../main.js';\nit( 'doubles', () => { expect( double( 2 ) ).toBe( 4 ); } );\n");
-		self::profile([ 'js_runtime_roots' => [ 'web/js' ], 'js_canary_dir' => 'web/js/zz-canary' ]);
 	}
 
 	public static function tearDownAfterClass(): void
@@ -64,13 +62,6 @@ final class JsMutateTest extends TestCase
 			@unlink(self::$product . '/web/js/' . $file);
 			@unlink(self::$product . '/web/js/__tests__/' . str_replace('.js', '.test.js', $file));
 		}
-		self::profile([ 'js_runtime_roots' => [ 'web/js' ], 'js_canary_dir' => 'web/js/zz-canary' ]);
-	}
-
-	/** @param array<string,mixed> $mutation */
-	private static function profile(array $mutation): void
-	{
-		file_put_contents(self::$product . '/bin/product-profile.json', (string) json_encode([ 'mutation' => $mutation ]));
 	}
 
 	private function put(string $rel, string $text): void
@@ -103,7 +94,8 @@ final class JsMutateTest extends TestCase
 		$r = Process::run([ 'node', CoreBin::script('js-mutate-canary', self::$product) ], sys_get_temp_dir(), [ 'PLATHIX_PRODUCT_ROOT' => self::$product ]);
 		self::assertSame(0, $r['code'], substr($r['output'], -1500));
 		self::assertStringNotContainsString('FAIL', $r['output']);
-		self::assertStringContainsString('the mutated set includes web/js/**', $r['output'], 'the directories come from the profile of the product');
+		self::assertStringContainsString('the mutated set of the product is not empty', $r['output'], 'the real product is checked by what holds for any product, not by a list of its directories');
+		self::assertSame([], glob(self::$product . '/web/js/zz*') ?: [], 'the canary writes nothing into the product');
 	}
 
 	public function testDenseTestsCatchEveryMutantAndWeakOnesLeaveSurvivors(): void
@@ -186,14 +178,6 @@ final class JsMutateTest extends TestCase
 		$r = Process::run([ 'node', CoreBin::script('js-mutate', self::$product), '--all', '--files', 'web/js/calc.js' ], sys_get_temp_dir(), [ 'PLATHIX_PRODUCT_ROOT' => self::$work . '/no-such-product' ]);
 		self::assertSame(2, $r['code'], 'a root without jest is a refusal, not a green run: ' . $r['output']);
 		self::assertStringContainsString('jest is missing', $r['output']);
-	}
-
-	public function testAProfileWithoutTheMutationKeyIsRefused(): void
-	{
-		file_put_contents(self::$product . '/bin/product-profile.json', '{"version_constant":"X"}');
-		$r = Process::run([ 'node', CoreBin::script('js-mutate-canary', self::$product) ], sys_get_temp_dir(), [ 'PLATHIX_PRODUCT_ROOT' => self::$product ]);
-		self::assertSame(2, $r['code'], $r['output']);
-		self::assertStringContainsString('mutation.js_runtime_roots', $r['output']);
 	}
 
 	private function capScenario(): void

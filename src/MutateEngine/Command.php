@@ -27,8 +27,8 @@ use Plathix\DevBin\Runnable;
  *       [--exclusions <json>] [--mode block|report] [--json <file>]
  *       [--select none|deps] [--select-depth <n>] [--skip-baseline]
  *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--memory-kb <kb>] [--list] [--keep-copy]
- * Without --paths the directories come from `mutation.php.changed` (scope changed) or `mutation.php.all` of the product's
- * `bin/product-profile.json` (paths and an optional exclude list); a profile without them is code 2, never a guess. The test
+ * Without --paths the scope is the product's own PHP in every mode: the PSR-4 directories of its composer.json minus the
+ * `dev_only_dirs` of its zip-profile.json; a product that declares none is code 2, never a guess. The test
  * command of every mutant runs under `ulimit -v` (--memory-kb, default 10485760): a mutant is deliberately broken code.
  * --select deps: first runs a mutant only against tests referring to the mutation's class and classes
  *   depending on it (up to --select-depth levels); red → CAUGHT; green → SURVIVED is confirmed by a full run
