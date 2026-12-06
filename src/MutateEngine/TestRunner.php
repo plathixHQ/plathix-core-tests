@@ -7,7 +7,7 @@ namespace Plathix\DevBin\MutateEngine;
 /** Run Free tests in a copy of the tree. */
 final class TestRunner
 {
-	public function __construct(private TreeCopy $tree, private string $testCmd)
+	public function __construct(private TreeCopy $tree, private string $testCmd, private int $memoryKb = Options::DEFAULT_MEMORY_KB)
 	{
 	}
 
@@ -18,7 +18,7 @@ final class TestRunner
 	public function run(int $timeout, bool $full): array
 	{
 		$extra = $full ? '' : ' --stop-on-defect';
-		$cmd   = 'cd ' . escapeshellarg($this->tree->copy) . ' && TMPDIR=' . escapeshellarg($this->tree->tmpdir) . ' timeout ' . $timeout . ' ' . $this->testCmd
+		$cmd   = 'cd ' . escapeshellarg($this->tree->copy) . ' && ulimit -v ' . $this->memoryKb . ' && TMPDIR=' . escapeshellarg($this->tree->tmpdir) . ' timeout ' . $timeout . ' ' . $this->testCmd
 			. ' --no-progress --colors=never --order-by=defects --cache-result --cache-result-file=' . escapeshellarg($this->tree->cacheFile) . $extra . ' 2>&1';
 		$output = [];
 		exec($cmd, $output, $rc);

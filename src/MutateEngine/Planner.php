@@ -30,7 +30,7 @@ final class Planner
 	public function plan(): array
 	{
 		$wanted     = $this->loadWanted();
-		$files      = Scope::files($this->o->root, $this->o->paths);
+		$files      = Scope::files($this->o->root, $this->o->paths, $this->o->exclude);
 		$allFiles   = $files;
 		$changed    = null;
 		if ($this->o->scope === 'changed') {

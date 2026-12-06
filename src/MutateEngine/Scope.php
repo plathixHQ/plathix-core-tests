@@ -7,8 +7,11 @@ namespace Plathix\DevBin\MutateEngine;
 /** Engine files and ranges of changed lines for scope changed. */
 final class Scope
 {
-	/** @return list<string> relative .php paths of the engine */
-	public static function files(string $root, string $paths): array
+	/**
+	 * @param  list<string> $exclude files or directories (relative to the root) that are not part of the scope
+	 * @return list<string> relative .php paths of the engine
+	 */
+	public static function files(string $root, string $paths, array $exclude = []): array
 	{
 		$files = [];
 		foreach (explode(',', $paths) as $rel) {
@@ -25,6 +28,14 @@ final class Scope
 				}
 			}
 		}
+		$files = array_values(array_filter($files, static function (string $f) use ($exclude): bool {
+			foreach ($exclude as $e) {
+				if ($f === $e || str_starts_with($f, $e . '/')) {
+					return false;
+				}
+			}
+			return true;
+		}));
 		sort($files);
 		return $files;
 	}

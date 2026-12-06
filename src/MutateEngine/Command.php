@@ -26,8 +26,10 @@ use Plathix\DevBin\Runnable;
  *       [--functions <file>] [--out <tsv>] [--base <ref>] [--paths <a,b,…>] [--skip-params <a,b>]
  *       [--exclusions <json>] [--mode block|report] [--json <file>]
  *       [--select none|deps] [--select-depth <n>] [--skip-baseline]
- *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--list] [--keep-copy]
- *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--list] [--keep-copy]
+ *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--memory-kb <kb>] [--list] [--keep-copy]
+ * Without --paths the directories come from `mutation.php.changed` (scope changed) or `mutation.php.all` of the product's
+ * `bin/product-profile.json` (paths and an optional exclude list); a profile without them is code 2, never a guess. The test
+ * command of every mutant runs under `ulimit -v` (--memory-kb, default 10485760): a mutant is deliberately broken code.
  * --select deps: first runs a mutant only against tests referring to the mutation's class and classes
  *   depending on it (up to --select-depth levels); red → CAUGHT; green → SURVIVED is confirmed by a full run
  *   (selection cannot produce a false SURVIVED, it only speeds up caught mutations). Selection >60% of tests or empty — full run.
@@ -125,7 +127,7 @@ final class Command implements Runnable
 
 		$tree = new TreeCopy($o->root, $o->keepCopy);
 		$tree->prepare();
-		$runner = new TestRunner($tree, $testCmd);
+		$runner = new TestRunner($tree, $testCmd, $o->memoryKb);
 
 		// Baseline: tests in the copy must be green — otherwise a failing mutant proves nothing.
 		if (!$o->skipBaseline) {

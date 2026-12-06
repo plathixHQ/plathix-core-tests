@@ -233,6 +233,16 @@ PHP;
 		if (is_dir(self::$fx . '/src/Blank')) {
 			TempTree::remove(self::$fx . '/src/Blank');
 		}
+		foreach ([ 'src/Alt' ] as $dir) {
+			if (is_dir(self::$fx . '/' . $dir)) {
+				TempTree::remove(self::$fx . '/' . $dir);
+			}
+		}
+		foreach ([ 'fixture.php', 'bin/product-profile.json' ] as $file) {
+			if (is_file(self::$fx . '/' . $file)) {
+				unlink(self::$fx . '/' . $file);
+			}
+		}
 	}
 
 	/** @return array{0:int,1:string} */
@@ -629,6 +639,122 @@ PHP;
 		$this->fns('Fix\Core\Calc::sign');
 		[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt');
 		self::assertSame(0, $rc, 'without “SURVIVED = violation”, code 0 — check 1 turns red on this diversion');
+	}
+
+	private const ALT = <<<'PHP'
+<?php
+namespace Fix\Alt;
+
+class Thing
+{
+	public function ten(): int
+	{
+		return 10;
+	}
+}
+
+PHP;
+
+	/**
+	 * Gives the fixture product a main plugin file and a profile whose `mutation.php` is $php: the engine takes the directories of
+	 * its scope from there, nowhere else.
+	 *
+	 * @param array<string,mixed> $php
+	 */
+	private function profile(array $php): void
+	{
+		if (! is_dir(self::$fx . '/bin')) {
+			mkdir(self::$fx . '/bin', 0700, true);
+		}
+		file_put_contents(self::$fx . '/fixture.php', "<?php\n/**\n * Plugin Name: Fixture\n */\n");
+		file_put_contents(self::$fx . '/bin/product-profile.json', (string) json_encode([ 'mutation' => [ 'php' => $php ] ]));
+		if (! is_dir(self::$fx . '/src/Alt')) {
+			mkdir(self::$fx . '/src/Alt', 0700, true);
+		}
+		file_put_contents(self::$fx . '/src/Alt/Thing.php', self::ALT);
+		file_put_contents(self::$fx . '/src/Core/Forms.php', self::FORMS);
+	}
+
+	public function testTheScopeDirectoriesComeFromTheProductProfile(): void
+	{
+		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString("src/Alt/Thing.php\tFix\\Alt\\Thing::ten", $out, 'the directory named by the profile is mutated');
+		self::assertStringNotContainsString('src/Core/', $out, 'a directory the profile does not name is not');
+	}
+
+	public function testTheProfileExcludeLeavesPathsOutOfTheScope(): void
+	{
+		$this->profile([ 'all' => [ 'paths' => [ 'src/Core' ], 'exclude' => [ 'src/Core/Forms.php' ] ] ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString('src/Core/Calc.php', $out);
+		self::assertStringNotContainsString('src/Core/Forms.php', $out, 'an excluded file is not mutated');
+	}
+
+	public function testExplicitPathsOverrideTheProfile(): void
+	{
+		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--paths', 'src/Core/Calc.php', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(0, $rc, $out);
+		self::assertStringContainsString('src/Core/Calc.php', $out);
+		self::assertStringNotContainsString('src/Alt/', $out);
+	}
+
+	public function testWithoutPathsAndWithoutAProfileTheEngineRefusesInsteadOfGuessing(): void
+	{
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, $out);
+		self::assertStringContainsString('no --paths', $out);
+
+		$this->profile([ 'all' => [ 'paths' => [] ] ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, 'an empty list of paths is not a scope: ' . $out);
+
+		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
+		[ $rc, $out ] = $this->engineHere('--scope', 'changed', '--base', 'HEAD', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, 'the changed scope reads its own key, not the all one: ' . $out);
+		self::assertStringContainsString('mutation.php.changed', $out);
+	}
+
+	public function testTheTestCommandRunsUnderTheMemoryCap(): void
+	{
+		$script = self::$work . '/cap.php';
+		file_put_contents($script, "<?php\nfile_put_contents(" . var_export(self::$work . '/cap.txt', true) . ", trim((string) shell_exec('ulimit -v')));\nexit(0);\n");
+		@unlink(self::$work . '/cap.txt');
+		$this->fns('Fix\Core\Calc::tight');
+		$this->engineHere('--paths', 'src/Core', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', '--test-cmd', 'php ' . $script, '--memory-kb', '3145728', '--max-mutants', '1', '--mode', 'report', '--timeout', '60');
+		self::assertSame('3145728', is_file(self::$work . '/cap.txt') ? (string) file_get_contents(self::$work . '/cap.txt') : 'the test command did not run');
+		[ $rc ] = $this->engineHere('--paths', 'src/Core', '--scope', 'all', '--memory-kb', 'lots', '--list', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, 'a memory cap that is not a number is refused');
+	}
+
+	public function testDiversionProfileIgnoredIsNoticed(): void
+	{
+		$this->profile([ 'all' => [ 'paths' => [ 'src/Alt' ] ] ]);
+		$mutant = $this->mutantEngine('Options', '/self::fromProfile\(\$root, \(string\) \$opt\[\'scope\'\]\)/', "[ 'src/Core', [] ]");
+		[ , $out ] = $this->engine($mutant, self::$fx, '--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertStringNotContainsString('src/Alt/Thing.php', $out, 'the diversion ignores the profile — D-ENG8: testTheScopeDirectoriesComeFromTheProductProfile turns red on it');
+	}
+
+	public function testDiversionExcludeIgnoredIsNoticed(): void
+	{
+		$this->profile([ 'all' => [ 'paths' => [ 'src/Core' ], 'exclude' => [ 'src/Core/Forms.php' ] ] ]);
+		$mutant = $this->mutantEngine('Planner', '/\$this->o->exclude\)/', '[])');
+		[ , $out ] = $this->engine($mutant, self::$fx, '--scope', 'all', '--list', '--test-cmd', self::$testCmd);
+		self::assertStringContainsString('src/Core/Forms.php', $out, 'the diversion drops the exclude list — D-ENG9: testTheProfileExcludeLeavesPathsOutOfTheScope turns red on it');
+	}
+
+	public function testDiversionMemoryCapRemovedIsNoticed(): void
+	{
+		$script = self::$work . '/cap2.php';
+		file_put_contents($script, "<?php\nfile_put_contents(" . var_export(self::$work . '/cap2.txt', true) . ", trim((string) shell_exec('ulimit -v')));\nexit(0);\n");
+		@unlink(self::$work . '/cap2.txt');
+		$mutant = $this->mutantEngine('TestRunner', "/' && ulimit -v ' \\. \\\$this->memoryKb \\. ' && TMPDIR=' \\./", "' && TMPDIR=' .");
+		$this->fns('Fix\Core\Calc::tight');
+		$this->engine($mutant, self::$fx, '--paths', 'src/Core', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', '--test-cmd', 'php ' . $script, '--memory-kb', '3145728', '--max-mutants', '1', '--mode', 'report', '--timeout', '60');
+		self::assertNotSame('3145728', is_file(self::$work . '/cap2.txt') ? (string) file_get_contents(self::$work . '/cap2.txt') : '', 'the diversion removes the cap — D-ENG10: testTheTestCommandRunsUnderTheMemoryCap turns red on it');
 	}
 
 	public function testARealFreeFunctionBodyMutationIsCaughtAndTheSourceIsUntouched(): void

@@ -8,7 +8,7 @@ namespace Plathix\DevBin\Support;
  * Plugin context by repository root: the slug is the name of the main file (the only `*.php` in the root
  * with a `Plugin Name:` header); product-specific differences come from its `bin/product-profile.json` profile
  * (`keys_owner_file` — missing key: no key owner; `version_constant`, `readme_stable_tag` — missing key: null);
- * the package contents come from the same product's `bin/zip-profile.json`. The package contains no knowledge of specific products.
+ * the package contents come from the same product's `bin/zip-profile.json`; `mutation` is the profile key of the mutation tools. The package contains no knowledge of specific products.
  */
 final class PluginContext
 {
@@ -20,6 +20,8 @@ final class PluginContext
 		public readonly ?bool $readmeStableTag = null,
 		/** @var array<string,mixed> `bin/zip-profile.json`: package contents (paths, roles, allowed directories) */
 		public readonly array $zip = [],
+		/** @var array<string,mixed> the `mutation` key of `bin/product-profile.json`: what the mutation tools may know about the product */
+		public readonly array $mutation = [],
 	) {
 	}
 
@@ -39,7 +41,8 @@ final class PluginContext
 				$stable  = is_array($profile) && is_bool($profile['readme_stable_tag'] ?? null) ? $profile['readme_stable_tag'] : null;
 				$zipData = json_decode((string) @file_get_contents(rtrim($root, '/') . '/bin/zip-profile.json'), true);
 				$zip     = is_array($zipData) ? $zipData : [];
-				return new self(rtrim($root, '/'), $slug, $owner, $const, $stable, $zip);
+				$mutation = is_array($profile) && is_array($profile['mutation'] ?? null) ? $profile['mutation'] : [];
+				return new self(rtrim($root, '/'), $slug, $owner, $const, $stable, $zip, $mutation);
 			}
 		}
 		throw new \RuntimeException('main plugin file not found (no *.php with a "Plugin Name:" header) in ' . $root);
