@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Единственный владелец запуска wp-env в CI: повтор только на инфраструктурном сбое сборки образов. Вместо pnpm —
- * заглушка, отдающая заранее заготовленные код и вывод по номеру попытки.
+ * The sole owner of wp-env startup in CI: retry only on an infrastructure failure while building images. Instead of
+ * pnpm, a stub returns prearranged exit codes and output by attempt number.
  */
 final class CiWpEnvStartTest extends TestCase
 {
@@ -28,9 +28,9 @@ final class CiWpEnvStartTest extends TestCase
 	}
 
 	/**
-	 * @param list<string> $plan строки «код|вывод» по попыткам
+	 * @param list<string> $plan "code|output" lines by attempt
 	 * @param list<string> $args
-	 * @return array{0:int,1:int,2:string} код выхода, число запусков pnpm, аргументы последнего запуска
+	 * @return array{0:int,1:int,2:string} exit code, number of pnpm runs, arguments of the last run
 	 */
 	private function start(array $plan, array $args = [ '--config', '.wp-env.release.json' ], string $path = ''): array
 	{

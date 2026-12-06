@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Support;
 
 /**
- * Скрипты пакета `core-bin` (сборка и релиз, JS на node). Пакет подключается в продукт как dev-зависимость npm под именем
- * `plathix-core-bin`; здесь он ищется по переменной CORE_BIN, затем в `node_modules/plathix-core-bin` продукта (версия,
- * закреплённая продуктом), затем рядом с этим репозиторием (`../core-bin`, раскладка разработчика). Единственное место,
- * где записан этот поиск.
+ * Scripts for the `core-bin` package (build and release, JS on node). The package is included in the product as an npm dev dependency under the name
+ * `plathix-core-bin`; it is searched for here via the CORE_BIN variable, then in the product's `node_modules/plathix-core-bin` (the version
+ * pinned by the product), then next to this repository (`../core-bin`, developer layout). The only place
+ * where this lookup is defined.
  */
 final class CoreBin
 {
 	private const PACKAGE = 'plathix-core-bin';
 
-	/** @throws \RuntimeException пакет не найден */
+	/** @throws \RuntimeException package not found */
 	public static function script(string $name, ?string $productRoot = null): string
 	{
 		$candidates = [ (string) getenv('CORE_BIN') ];
@@ -27,6 +27,6 @@ final class CoreBin
 				return $dir . '/bin/' . $name . '.js';
 			}
 		}
-		throw new \RuntimeException('пакет core-bin не найден (CORE_BIN, <продукт>/node_modules/' . self::PACKAGE . ', ../core-bin)');
+		throw new \RuntimeException('core-bin package not found (CORE_BIN, <product>/node_modules/' . self::PACKAGE . ', ../core-bin)');
 	}
 }

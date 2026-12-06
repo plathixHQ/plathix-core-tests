@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Гейт свежести бандлед-библиотек. `npm` и `gh` подменены заглушками, отдающими «последние» версии из окружения;
- * версии «закоммичены» в фикстурном репозитории.
+ * Freshness gate for bundled libraries. `npm` and `gh` are replaced with stubs returning “latest” versions from the environment;
+ * versions are “committed” in the fixture repository.
  */
 final class CheckLibraryFreshnessTest extends TestCase
 {
@@ -54,7 +54,7 @@ final class CheckLibraryFreshnessTest extends TestCase
 		self::assertStringContainsString('OK: alpinejs committed=3.14.1', $out);
 		self::assertStringContainsString('OK: @vue/reactivity committed=3.1.5', $out);
 		self::assertStringContainsString('OK: woocommerce/action-scheduler committed=3.9.3', $out);
-		self::assertStringContainsString('PASS: все проверенные библиотеки актуальны.', $out);
+		self::assertStringContainsString('PASS: all checked libraries are current.', $out);
 	}
 
 	public function testOutdatedLibraryFailsForEachSource(): void
@@ -63,7 +63,7 @@ final class CheckLibraryFreshnessTest extends TestCase
 			[ $rc, $out, $err ] = $this->check([ $key => $value ]);
 			self::assertSame(1, $rc, $label);
 			self::assertStringContainsString("STALE: {$label} committed=", $out);
-			self::assertStringContainsString('FAIL: хотя бы одна бандлед-библиотека отстаёт', $err);
+			self::assertStringContainsString('FAIL: at least one bundled library is behind the latest version', $err);
 		}
 	}
 
@@ -71,8 +71,8 @@ final class CheckLibraryFreshnessTest extends TestCase
 	{
 		[ $rc, , $err ] = $this->check([ 'NPM_FAIL' => '1', 'GH_FAIL' => '1' ]);
 		self::assertSame(0, $rc);
-		self::assertStringContainsString('WARN: не удалось получить latest для alpinejs из npm registry', $err);
-		self::assertStringContainsString('WARN: не удалось получить latest release для enshrined/svg-sanitize из GitHub', $err);
+		self::assertStringContainsString('WARN: failed to get latest for alpinejs from the npm registry', $err);
+		self::assertStringContainsString('WARN: failed to get the latest release for enshrined/svg-sanitize from GitHub', $err);
 	}
 
 	public function testLibrariesThatAreNotCommittedAreSkipped(): void

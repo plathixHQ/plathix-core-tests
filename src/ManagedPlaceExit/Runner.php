@@ -5,36 +5,36 @@ declare(strict_types=1);
 namespace Plathix\DevBin\ManagedPlaceExit;
 
 /**
- * Инвариант «путь управляемого места не покидает владельца ни одним каналом»: возврат, аргумент, вызов платформы,
- * исключение, лог, дамп, сообщение рантайма — ни на успешном пути, ни на пути отказа.
+ * Invariant “the managed-place path does not leave the owner through any channel”: return value, argument, platform call,
+ * exception, log, dump, or runtime message — on neither the success path nor the failure path.
  *
- * Детектор — периметр Free `tests/fixtures/managed-perimeter.php` того дерева Free, которое названо `$freeRoot`
- * (с его `tests/` и `vendor/`); проверяемый код — `src/` дерева `$root`. Один и тот же детектор судит код до
- * фикса (снимок) и после. Дерево продукта ничего не пишет: периметр работает в своём временном каталоге.
+ * The detector is the Free perimeter `tests/fixtures/managed-perimeter.php` of the Free tree named `$freeRoot`
+ * (with its `tests/` and `vendor/`); the code under test is `src/` of the `$root` tree. The same detector evaluates
+ * the code before the fix (snapshot) and after. The product tree is not written to: the perimeter operates in its own temporary directory.
  */
 final class Runner
 {
-	/** Результат: 0 — находок нет; 1 — находки; строки для печати. */
+	/** Result: 0 — no findings; 1 — findings; lines to print. */
 	public const CLEAN = 0;
 
 	public const FINDINGS = 1;
 
 	/**
 	 * @return array{code:int,lines:list<string>}
-	 * @throws \RuntimeException сканер не может работать (нет src, детектора, vendor; периметр не дал отчёта)
+	 * @throws \RuntimeException the scanner cannot operate (missing src, detector, or vendor; the perimeter produced no report)
 	 */
 	public function run(string $freeRoot, string $root): array
 	{
 		$freeRoot = rtrim($freeRoot, '/');
 		$detector = $freeRoot . '/tests/fixtures/managed-perimeter.php';
 		if (! is_dir($root . '/src')) {
-			throw new \RuntimeException("нет каталога src/ в корне '" . $root . "'");
+			throw new \RuntimeException("missing src/ directory in root '" . $root . "'");
 		}
 		if (! is_file($detector)) {
-			throw new \RuntimeException('нет детектора ' . $detector);
+			throw new \RuntimeException('missing detector ' . $detector);
 		}
 		if (! is_file($freeRoot . '/vendor/autoload.php') || ! is_file($freeRoot . '/vendor/antecedent/patchwork/Patchwork.php')) {
-			throw new \RuntimeException('нет vendor/ (composer install) в ' . $freeRoot);
+			throw new \RuntimeException('missing vendor/ (composer install) in ' . $freeRoot);
 		}
 		$rootAbs = (string) realpath($root);
 		$work    = sys_get_temp_dir() . '/plathix-managed-exit.' . bin2hex(random_bytes(5));
@@ -52,8 +52,8 @@ final class Runner
 	 */
 	private function execute(string $freeRoot, string $rootAbs, string $detector, string $work): array
 	{
-		// Загрузчик снимка: Patchwork первым (иначе функции платформы не подменить), затем Composer,
-		// затем свой загрузчик в начало очереди — `Plathix\` из src/ корня, `Plathix\Tests\` из tests/ детектора.
+		// Snapshot loader: Patchwork first (otherwise platform functions cannot be replaced), then Composer,
+		// then our loader at the front of the queue — `Plathix\` from the src/ root, `Plathix\Tests\` from the detector's tests/.
 		file_put_contents($work . '/prepend.php', <<<'PHP'
 <?php
 $plathix_scan_repo = (string) getenv( 'PLATHIX_SCAN_REPO' );
@@ -86,13 +86,13 @@ PHP);
 			array_merge(getenv(), [ 'PLATHIX_SCAN_REPO' => $freeRoot, 'PLATHIX_SCAN_SRC' => $rootAbs . '/src' ])
 		);
 		if (! is_resource($proc)) {
-			throw new \RuntimeException('периметр не запустился');
+			throw new \RuntimeException('the perimeter did not start');
 		}
 		$exit = proc_close($proc);
 		try {
 			return $this->verdict((string) file_get_contents($work . '/report.json'), $rootAbs);
 		} catch (\RuntimeException $e) {
-			throw new \RuntimeException($e->getMessage() . '; код периметра ' . $exit . '; stderr: ' . substr((string) file_get_contents($work . '/stderr.txt'), 0, 2000), 0, $e);
+			throw new \RuntimeException($e->getMessage() . '; perimeter exit code ' . $exit . '; stderr: ' . substr((string) file_get_contents($work . '/stderr.txt'), 0, 2000), 0, $e);
 		}
 	}
 
@@ -103,12 +103,12 @@ PHP);
 	{
 		$report = json_decode($raw, true);
 		if (! is_array($report) || ! isset($report['called'], $report['findings']) || ! is_array($report['findings'])) {
-			throw new \RuntimeException('периметр не дал отчёта');
+			throw new \RuntimeException('the perimeter produced no report');
 		}
 		$findings = $report['findings'];
 		if ($findings === []) {
 			if (array_sum(array_map('intval', (array) $report['called'])) === 0) {
-				throw new \RuntimeException('периметр не вызвал ни одного метода');
+				throw new \RuntimeException('the perimeter did not call any methods');
 			}
 			return [ 'code' => self::CLEAN, 'lines' => [] ];
 		}

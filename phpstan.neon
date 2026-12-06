@@ -4,7 +4,7 @@ parameters:
 		- src
 		- bin
 		- tests
-	# Лексер JS Peast приходит из vendor продукта (тем же вырезателем, что чистит комментарии), а не из зависимостей этого пакета.
+	# The Peast JS lexer comes from the product's vendor (the same stripper that cleans comments), not from this package's own dependencies.
 	ignoreErrors:
 		-
 			identifier: class.notFound

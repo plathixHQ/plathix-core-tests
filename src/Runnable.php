@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin;
 
-/** Гейт с интерфейсом командной строки: код выхода 0 — чисто, 1 — находки, 2 — проверку честно не выполнить. */
+/** CLI gate: exit code 0 — clean, 1 — findings, 2 — the check cannot be honestly performed. */
 interface Runnable
 {
 	/**

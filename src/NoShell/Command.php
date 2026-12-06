@@ -8,14 +8,14 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\Process;
 
 /**
- * CLI `check-no-shell [--include-spec] [DIR]`: в репозитории не должно быть shell-файлов. Смотрит ВСЕ отслеживаемые git файлы
- * каталога DIR (по умолчанию текущий): shell — расширение `.sh`/`.bash` либо shebang sh/bash/dash/zsh/ksh/ash/csh/tcsh/fish/busybox.
- * Untracked, ignored и симлинки не считаются: в репозиторий они не попадают.
+ * CLI `check-no-shell [--include-spec] [DIR]`: the repository must contain no shell files. It looks at ALL git-tracked files
+ * of the directory DIR (the current one by default): shell means the extension `.sh`/`.bash` or a shebang sh/bash/dash/zsh/ksh/ash/csh/tcsh/fish/busybox.
+ * Untracked, ignored files and symlinks do not count: they never reach the repository.
  *
- * Каталог `spec/` по умолчанию не проверяется: это архив пакетов (отчёты и скрипты-свидетельства прошлых проверок), он не входит в
- * продукт и не исполняется. `--include-spec` проверяет и его. Число пропущенных там shell-файлов печатается в stderr.
+ * The `spec/` directory is not checked by default: it is an archive of packages (reports and evidence scripts of past checks), it is not part of
+ * the product and is never executed. `--include-spec` checks it too. The number of shell files skipped there is printed to stderr.
  *
- * Выход: 0 — shell нет; 1 — найден (пути в stderr); 2 — проверку честно не выполнить (не git-репозиторий, неизвестный аргумент).
+ * Exit: 0 no shell; 1 found (paths on stderr); 2 the check cannot honestly be done (not a git repository, unknown argument).
  */
 final class Command implements Runnable
 {
@@ -29,7 +29,7 @@ final class Command implements Runnable
 			if ($arg === '--include-spec') {
 				$includeSpec = true;
 			} elseif (str_starts_with($arg, '-') || $dir !== null) {
-				fwrite($err, "check-no-shell: неизвестный аргумент «{$arg}». Использование: check-no-shell [--include-spec] [DIR]\n");
+				fwrite($err, "check-no-shell: unknown argument \"{$arg}\". Usage: check-no-shell [--include-spec] [DIR]\n");
 				return 2;
 			} else {
 				$dir = $arg;
@@ -38,7 +38,7 @@ final class Command implements Runnable
 		$dir ??= (string) getcwd();
 		$listed = Process::runSplit([ 'git', '-C', $dir, 'ls-files', '-z' ]);
 		if ($listed['code'] !== 0) {
-			fwrite($err, "check-no-shell: {$dir} — не git-репозиторий или git недоступен; проверку выполнить нельзя\n");
+			fwrite($err, "check-no-shell: {$dir} is not a git repository or git is unavailable; the check cannot be done\n");
 			return 2;
 		}
 		$found = [];
@@ -63,16 +63,16 @@ final class Command implements Runnable
 			$found[] = $path;
 		}
 		if ($skipped > 0) {
-			fwrite($err, "check-no-shell: spec/ — {$skipped} shell-файл(ов) архива пакетов не проверяются (--include-spec включает)\n");
+			fwrite($err, "check-no-shell: spec/ — {$skipped} shell file(s) of the package archive are not checked (--include-spec includes them)\n");
 		}
 		if ($found !== []) {
 			foreach ($found as $path) {
 				fwrite($err, "shell: {$path}\n");
 			}
-			fwrite($err, 'check-no-shell: найдено shell-файлов: ' . count($found) . ". Shell в репозитории запрещён: перепишите на PHP/JS или удалите.\n");
+			fwrite($err, 'check-no-shell: shell files found: ' . count($found) . ". Shell is forbidden in the repository: rewrite in PHP/JS or delete.\n");
 			return 1;
 		}
-		fwrite($out, "check-no-shell: OK, файлов проверено: {$total}\n");
+		fwrite($out, "check-no-shell: OK, files checked: {$total}\n");
 		return 0;
 	}
 

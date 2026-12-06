@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\ScoperAutoload\Command;
 
 /**
- * Псевдонимы функций, объявленные scoper-автозагрузкой, не должны подменять функции ядра WordPress.
+ * Function aliases declared by the scoper autoloader must not replace WordPress core functions.
  */
 final class ScoperAutoloadCommandTest extends TestCase
 {
@@ -64,7 +64,7 @@ final class ScoperAutoloadCommandTest extends TestCase
 	{
 		$this->autoload([ 'sysexit', 'lib_helper' ]);
 		self::assertSame(0, $this->check([ '--allow=sysexit', '--allow=lib_helper' ])[0]);
-		self::assertSame(1, $this->check([ '--allow=lib_helper' ])[0], 'sysexit больше не разрешён');
+		self::assertSame(1, $this->check([ '--allow=lib_helper' ])[0], 'sysexit is no longer allowed');
 	}
 
 	public function testNoAutoloadFileMeansNothingToCheck(): void

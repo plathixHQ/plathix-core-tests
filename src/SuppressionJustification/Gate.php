@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Plathix\DevBin\SuppressionJustification;
 
 /**
- * Каждое новое подавление phpcs в добавленных строках diff несёт причину после ` -- `. Матчится директива,
- * а не строка: хвост обрезается по `?>` и конец блочного комментария после позиции директивы, и сканируется каждое вхождение.
- * Устаревшие `@codingStandardsIgnore*` поля причины не имеют — форма запрещена безусловно.
+ * Every new phpcs suppression in added diff lines carries a reason after ` -- `. The directive is matched,
+ * not the line: the tail is truncated at `?>` and the end of the block comment after the directive position, and each occurrence is scanned.
+ * Legacy `@codingStandardsIgnore*` forms have no reason field — the form is unconditionally forbidden.
  */
 final class Gate
 {
-	/** Добавленная строка похожа на комментарий с директивой подавления. */
+	/** An added line resembles a comment with a suppression directive. */
 	public const LINE_PATTERN = '/(\/\/|#|\/\*|\*)[ \t\r\n\f\v]*(@?phpcs:(ignore|disable)|@codingStandardsIgnore)/';
 
 	public const LEGACY_PATTERN = '/^@codingStandardsIgnore(File|Start|End|Line)\b/i';
@@ -23,8 +23,8 @@ final class Gate
 	public const JUSTIFIED_PATTERN = '/^@?phpcs:(ignorefile|ignore|disable)(\s+[A-Za-z0-9_.,]+(\s*,\s*[A-Za-z0-9_.,]+)*)?\s+--\s+\S/i';
 
 	/**
-	 * @param  string $diff объединённый unified diff с `-U0`
-	 * @return array{suppressions:list<string>,legacy:list<string>} строки «файл: текст» без обоснования
+	 * @param  string $diff Combined unified diff with `-U0`
+	 * @return array{suppressions:list<string>,legacy:list<string>} Lines in the form “file: text” without justification
 	 */
 	public function check(string $diff): array
 	{
@@ -41,7 +41,7 @@ final class Gate
 					continue;
 				}
 				if (preg_match(self::LEGACY_PATTERN, $fragment) === 1) {
-					$legacy[] = $file . ' (legacy-директива запрещена, замени на phpcs:ignore): ' . $shown;
+					$legacy[] = $file . ' (legacy directive forbidden, replace with phpcs:ignore): ' . $shown;
 					continue;
 				}
 				if (preg_match(self::ENABLE_PATTERN, $fragment) === 1) {
@@ -56,7 +56,7 @@ final class Gate
 	}
 
 	/**
-	 * @return list<array{0:string,1:string}> файл `.php` и добавленная строка вместе с плюсом
+	 * @return list<array{0:string,1:string}> A `.php` file and an added line including the plus sign
 	 */
 	private function addedLines(string $diff): array
 	{

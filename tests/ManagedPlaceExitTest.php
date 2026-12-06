@@ -54,15 +54,15 @@ final class ManagedPlaceExitTest extends TestCase
 	{
 		[ $rc, , $err ] = CommandRunner::run(new ManagedPlaceExitCommand(), [ '--free-root=' . $this->dir, $this->dir . '/nowhere' ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('нет каталога src/', $err);
+		self::assertStringContainsString('missing src/ directory', $err);
 		[ $rc, , $err ] = CommandRunner::run(new ManagedPlaceExitCommand(), [ '--free-root=' . $this->dir, $this->dir ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('нет детектора', $err);
+		self::assertStringContainsString('missing detector', $err);
 		mkdir($this->dir . '/tests/fixtures', 0777, true);
 		file_put_contents($this->dir . '/tests/fixtures/managed-perimeter.php', "<?php\n");
 		[ $rc, , $err ] = CommandRunner::run(new ManagedPlaceExitCommand(), [ '--free-root=' . $this->dir, $this->dir ]);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('нет vendor/', $err);
+		self::assertStringContainsString('missing vendor/', $err);
 	}
 
 	public function testUsageErrorWithoutFreeRoot(): void

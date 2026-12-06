@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plathix\DevBin\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\SuppressionJustification\Command as SuppressionJustificationCommand;
 use Plathix\DevBin\SuppressionJustification\Gate;
 
@@ -51,11 +52,7 @@ final class SuppressionJustificationTest extends TestCase
 		mkdir($dir, 0777, true);
 		try {
 			$git = static function (string ...$args) use ($dir): void {
-				$proc = proc_open(array_merge([ 'git', '-C', $dir, '-c', 'user.name=t', '-c', 'user.email=t@t' ], array_values($args)), [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes);
-				self::assertIsResource($proc);
-				stream_get_contents($pipes[1]);
-				stream_get_contents($pipes[2]);
-				self::assertSame(0, proc_close($proc));
+				self::assertSame(0, Process::run(array_merge([ 'git', '-C', $dir, '-c', 'user.name=t', '-c', 'user.email=t@t' ], array_values($args)))['code']);
 			};
 			$git('init', '-q');
 			file_put_contents($dir . '/a.php', "<?php\n// phpcs:ignore Foo.Bar\n");
@@ -75,6 +72,6 @@ final class SuppressionJustificationTest extends TestCase
 		[ $rc, , $err ] = CommandRunner::run(new SuppressionJustificationCommand(), [ $dir ]);
 		TempTree::remove($dir);
 		self::assertSame(2, $rc);
-		self::assertStringContainsString('git diff не выполнен', $err);
+		self::assertStringContainsString('check-suppression-justification: git diff failed', $err);
 	}
 }

@@ -7,13 +7,13 @@ namespace Plathix\DevBin\SafeHtmlEcho;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Результат `wp_kses()` / `wp_kses_post()` доходит до вывода только через `SafeHtml`.
+ * The result of `wp_kses()` / `wp_kses_post()` reaches output only through `SafeHtml`.
  *
- * Ось 1 — прямой `echo wp_kses(...)`, в том числе вызов, растянутый на несколько строк.
- * Ось 2 — функция, возвращающая результат `wp_kses()` и объявленная как `: string`; в окно смотрит пять
- * строк до `return`. Однострочная сигнатура с `return` в той же строке окном не ловится — это известный
- * предел проверки, а не тихая дыра.
- * Исключены: каталог `tests/` в корне и файлы `<каталог>/SafeHtml.php` на один уровень от корня.
+ * Axis 1 — a direct `echo wp_kses(...)`, including a call spanning multiple lines.
+ * Axis 2 — a function returning the result of `wp_kses()` and declared as `: string`; the window checks five
+ * lines before `return`. A one-line signature with `return` on the same line is not caught by the window — this is a known
+ * limitation of the check, not a silent hole.
+ * Excluded: the root `tests/` directory and `<directory>/SafeHtml.php` files one level below the root.
  */
 final class Gate
 {
@@ -23,12 +23,12 @@ final class Gate
 
 	public const SIGNATURE_PATTERN = '/:\s*string\s*\{/';
 
-	/** Строк контекста до `return`. */
+	/** Number of context lines before `return`. */
 	public const WINDOW = 5;
 
 	/**
-	 * @return array{echo:list<string>,returns:list<string>} находки «путь:строка:текст» по осям
-	 * @throws \RuntimeException корень не каталог или файл не читается
+	 * @return array{echo:list<string>,returns:list<string>} findings in the form “path:line:text” by axis
+	 * @throws \RuntimeException root is not a directory or a file cannot be read
 	 */
 	public function scan(string $root): array
 	{
@@ -43,7 +43,7 @@ final class Gate
 			}
 			$text = @file_get_contents($root . '/' . $rel);
 			if ($text === false) {
-				throw new \RuntimeException('не прочитать ' . $rel);
+				throw new \RuntimeException('unable to read ' . $rel);
 			}
 			$lines = explode("\n", $text);
 			if (preg_match_all(self::ECHO_PATTERN, $text, $m, PREG_OFFSET_CAPTURE) > 0) {
@@ -68,7 +68,7 @@ final class Gate
 	}
 
 	/**
-	 * @return list<string> относительные пути файлов корня без `tests/`, `vendor/` и `node_modules/`
+	 * @return list<string> relative paths to root files excluding `tests/`, `vendor/`, and `node_modules/`
 	 */
 	private function files(string $root): array
 	{

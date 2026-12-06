@@ -9,9 +9,9 @@ use Plathix\DevBin\ArtifactAuthenticity\Command;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Подлинность артефакта: каждый файл сверяется с `git HEAD` после вырезания комментариев, допускается только версия,
- * проставленная при сборке; сгенерированное — по списку; `src` — через php-scoper (здесь подставной). Репозиторий и
- * артефакт — настоящие, вырезатель — настоящий (core-bin).
+ * Artifact authenticity: every file is compared with `git HEAD` after comments are stripped; only the version stamped
+ * during the build is allowed to differ; generated files are allowed by list; `src` is checked through php-scoper (a
+ * shim here). The repository and artifact are real, and the comment stripper is real (core-bin).
  */
 final class ArtifactAuthenticityCommandTest extends TestCase
 {
@@ -50,7 +50,7 @@ final class ArtifactAuthenticityCommandTest extends TestCase
 		$this->tree->put('bin/zip-profile.json', (string) json_encode($override + [ 'generated_paths' => [ 'assets', 'BUILD_INFO' ] ]));
 	}
 
-	/** Артефакт так, как его делает сборка: файлы HEAD, очищенные от комментариев, с проставленной версией. */
+	/** Artifact as produced by the build: HEAD files, stripped of comments, with the version stamped in. */
 	private function build(string $version = '2.3.4'): void
 	{
 		TempTree::remove($this->artifact);
@@ -95,7 +95,7 @@ final class ArtifactAuthenticityCommandTest extends TestCase
 	public function testWrongOrMissingVersionStampIsNotACoveredTransformation(): void
 	{
 		$this->build('9.9.9');
-		self::assertSame(1, $this->check('2.3.4')[0], 'версия в артефакте не та, что объявлена');
+		self::assertSame(1, $this->check('2.3.4')[0], 'the version in the artifact is not the declared version');
 		self::assertSame(0, $this->check('9.9.9')[0]);
 	}
 
@@ -115,7 +115,7 @@ final class ArtifactAuthenticityCommandTest extends TestCase
 		mkdir($this->artifact . '/vendor/acme/lib', 0700, true);
 		file_put_contents($this->artifact . '/vendor/acme/lib/L.php', '<?php');
 		file_put_contents($this->artifact . '/vendor/autoload.php', '<?php');
-		self::assertSame(0, $this->check()[0], 'сгенерированное разрешено списком и lock-ом');
+		self::assertSame(0, $this->check()[0], 'generated files are allowed by the list and lock file');
 		file_put_contents($this->artifact . '/stray.php', '<?php');
 		mkdir($this->artifact . '/vendor/stray/dev', 0700, true);
 		file_put_contents($this->artifact . '/vendor/stray/dev/T.php', '<?php');
@@ -143,7 +143,7 @@ final class ArtifactAuthenticityCommandTest extends TestCase
 		file_put_contents($this->tree->root . '/vendor/enshrined/x.php', '<?php');
 		$this->zip([ 'scoper' => true ]);
 		$this->build();
-		self::assertSame(1, $this->check()[0], 'артефакт не прогнан через scoper — расхождение с репринтом');
+		self::assertSame(1, $this->check()[0], 'artifact was not processed through scoper — differs from the reprint');
 		$this->edit('src/A.php', fn (string $t): string => str_replace('namespace Plathix;', 'namespace Prefix\\Plathix;', $t));
 		self::assertSame([ 0, '' ], $this->check());
 	}

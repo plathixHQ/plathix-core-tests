@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\NoShell\Command;
 use Plathix\DevBin\Support\Process;
 
-/** check-no-shell: настоящий git-репозиторий; отслеживаемые файлы, shebang без расширения, spec/, симлинки, не-репозиторий. */
+/** check-no-shell: a real git repository; tracked files, a shebang without an extension, spec/, symlinks, not a repository. */
 final class NoShellCommandTest extends TestCase
 {
 	private string $dir;
@@ -109,7 +109,7 @@ final class NoShellCommandTest extends TestCase
 		$this->track('spec/pkg/class-find.sh', "#!/bin/bash\n");
 		[ $rc, , $err ] = $this->check();
 		self::assertSame(0, $rc);
-		self::assertStringContainsString('1 shell-файл', $err);
+		self::assertStringContainsString('1 shell file', $err);
 		[ $rc2, , $err2 ] = $this->check([ '--include-spec' ]);
 		self::assertSame(1, $rc2);
 		self::assertStringContainsString('shell: spec/pkg/class-find.sh', $err2);
@@ -122,7 +122,7 @@ final class NoShellCommandTest extends TestCase
 		try {
 			[ $rc, , $err ] = CommandRunner::run(new Command(), [ $plain ]);
 			self::assertSame(2, $rc);
-			self::assertStringContainsString('не git-репозиторий', $err);
+			self::assertStringContainsString('is not a git repository', $err);
 		} finally {
 			TempTree::remove($plain);
 		}

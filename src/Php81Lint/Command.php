@@ -8,11 +8,11 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\Process;
 
 /**
- * CLI `php81-lint [<файл> ...]` (замена `php81-lint.py`): настоящий разбор PHP на минимальной заявленной версии 8.1 —
- * интерпретатор сам отвергает конструкции 8.2+, которых не знает список шаблонов. Проверяется версия файла в индексе (то,
- * что уйдёт в коммит). Без аргументов — все staged `*.php`, кроме `vendor/`. Интерпретатор: `PLX_PHP81` или `php8.1` из PATH;
- * без него (или если это не 8.1) разбор невозможен, и это ошибка, а не молчаливый пропуск.
- * Выход: 0 — всё разбирается; 1 — синтаксическая ошибка (имя файла и первая строка вывода); 2 — проверить нельзя.
+ * CLI `php81-lint [<file> ...]` (replacement for `php81-lint.py`): actual PHP parsing on the minimum declared version 8.1 —
+ * the interpreter itself rejects 8.2+ constructs unknown to its template list. The version of the file in the index is checked (the one
+ * that will be committed). Without arguments — all staged `*.php` files except `vendor/`. Interpreter: `PLX_PHP81` or `php8.1` from PATH;
+ * without it (or if it is not 8.1), parsing is impossible, and that is an error, not a silent skip.
+ * Exit: 0 — everything parses; 1 — syntax error (file name and first output line); 2 — cannot check.
  */
 final class Command implements Runnable
 {
@@ -28,7 +28,7 @@ final class Command implements Runnable
 		if ($files === []) {
 			$names = Process::run([ 'git', 'diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z' ]);
 			if ($names['code'] !== 0) {
-				fwrite($err, 'php81-lint: git diff не выполнился: ' . trim($names['output']) . "\n");
+				fwrite($err, 'php81-lint: git diff failed: ' . trim($names['output']) . "\n");
 				return 2;
 			}
 			$files = array_values(array_filter(explode("\0", $names['output']), static fn (string $p): bool => str_ends_with($p, '.php') && ! str_starts_with($p, 'vendor/')));
@@ -37,7 +37,7 @@ final class Command implements Runnable
 		foreach ($files as $path) {
 			$blob = Process::run([ 'git', 'show', ':' . $path ]);
 			if ($blob['code'] !== 0) {
-				fwrite($err, "php81-lint: {$path}: нет в индексе\n");
+				fwrite($err, "php81-lint: {$path}: not in the index\n");
 				return 2;
 			}
 			$lint = Process::run([ $php, '-l' ], null, [], $blob['output']);
@@ -49,7 +49,7 @@ final class Command implements Runnable
 		if ($bad > 0) {
 			return 1;
 		}
-		fwrite($out, 'php81-lint: OK — ' . count($files) . " файл(ов) разбираются на PHP 8.1\n");
+		fwrite($out, 'php81-lint: OK — ' . count($files) . " file(s) parse on PHP 8.1\n");
 		return 0;
 	}
 
@@ -62,15 +62,15 @@ final class Command implements Runnable
 			$candidate = $which['code'] === 0 ? trim($which['output']) : '';
 		}
 		if ($candidate === '') {
-			throw new \RuntimeException('не найден php8.1 (PLX_PHP81 или PATH): без него синтаксис 8.1 не проверить');
+			throw new \RuntimeException('php8.1 not found (PLX_PHP81 or PATH): cannot check 8.1 syntax without it');
 		}
 		try {
 			$ver = Process::run([ $candidate, '-r', 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;' ]);
 		} catch (\RuntimeException $e) {
-			throw new \RuntimeException($candidate . ' не запускается: ' . $e->getMessage());
+			throw new \RuntimeException($candidate . ' does not start: ' . $e->getMessage());
 		}
 		if ($ver['code'] !== 0 || trim($ver['output']) !== '8.1') {
-			throw new \RuntimeException($candidate . ' — это PHP ' . ( trim($ver['output']) === '' ? '?' : trim($ver['output']) ) . ', а нужен 8.1: разбор на другой версии ничего не доказывает');
+			throw new \RuntimeException($candidate . ' is PHP ' . ( trim($ver['output']) === '' ? '?' : trim($ver['output']) ) . ', but 8.1 is required: parsing on another version proves nothing');
 		}
 		return $candidate;
 	}
@@ -82,6 +82,6 @@ final class Command implements Runnable
 				return trim($line);
 			}
 		}
-		return 'без текста';
+		return 'no message';
 	}
 }

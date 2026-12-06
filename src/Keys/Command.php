@@ -9,15 +9,15 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\PluginContext;
 
 /**
- * CLI гейта ключей `plathix_*`: `check-keys <корень репозитория>`.
- * Выход: 0 — «Keys check passed»; 1 — запрещённое использование найдено; 2 — проверку честно не выполнить.
+ * CLI gate for `plathix_*` keys: `check-keys <repository root>`.
+ * Exit codes: 0 — “Keys check passed”; 1 — forbidden usage found; 2 — the check cannot be completed reliably.
  */
 final class Command implements Runnable
 {
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 1) {
-			fwrite($err, "Usage: check-keys <корень репозитория>\n");
+			fwrite($err, "Usage: check-keys <repository root>\n");
 			return 2;
 		}
 		try {

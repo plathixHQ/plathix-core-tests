@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace Plathix\DevBin\WpCliCommands;
 
 /**
- * Независимый разбор «класс, метод, имя подкоманды» из исходников PHP.
+ * Independent extraction of “class, method, subcommand name” from PHP source.
  *
- * Независим намеренно: он НЕ зовёт код сборки ZIP, который вырезает комментарии, — иначе вырезатель проверял бы
- * сам себя. Факт тот же, что у самого WP-CLI: регистрации `WP_CLI::add_command()` плюс тег `@subcommand` в докблоке
- * (имя подкоманды — тег, иначе имя метода; подкомандами становятся только публичные методы).
+ * Intentionally independent: it does NOT call the ZIP-building code that strips comments; otherwise the stripper would
+ * be checking itself. The rule is the same as in WP-CLI itself: `WP_CLI::add_command()` registrations plus the
+ * `@subcommand` tag in the docblock (the subcommand name is the tag, otherwise the method name; only public methods
+ * become subcommands).
  *
- * Формы регистрации: `new Class()` — класс целиком; `[ new Class(), 'method' ]` — один метод; `$переменная`,
- * присвоенная ранее в этом же файле как `$имя = new Class(`.
+ * Registration forms: `new Class()` — the entire class; `[ new Class(), 'method' ]` — one method; `$variable`,
+ * previously assigned in the same file as `$name = new Class(`.
  */
 final class Resolver
 {
 	/**
-	 * @return array{lines:list<string>,warnings:list<string>} строки «Класс::метод=подкоманда» по алфавиту и замечания
-	 * @throws \RuntimeException корень не каталог
+	 * @return array{lines:list<string>,warnings:list<string>} alphabetized “Class::method=subcommand” lines and warnings
+	 * @throws \RuntimeException root is not a directory
 	 */
 	public function resolve(string $root): array
 	{
@@ -67,7 +68,7 @@ final class Resolver
 
 	/**
 	 * @param  list<string> $files
-	 * @return array<string,string|list<string>> класс → '*' (весь класс) или список методов
+	 * @return array<string,string|list<string>> class → '*' (the entire class) or a list of methods
 	 */
 	private function owners(array $files): array
 	{
@@ -128,7 +129,7 @@ final class Resolver
 			} elseif (is_array($tok) && in_array($tok[0], [ T_PRIVATE, T_PROTECTED ], true)) {
 				$hidden = true;
 			} elseif (is_array($tok) && $tok[0] === T_FUNCTION) {
-				// WP-CLI делает подкомандами только публичные методы; метод без явного `public` здесь исключён, а не угадан.
+				// WP-CLI makes only public methods subcommands; a method without explicit `public` is excluded here, not guessed.
 				$isPublic = $public && ! $hidden;
 				$public   = false;
 				$hidden   = false;
@@ -152,7 +153,7 @@ final class Resolver
 					}
 				}
 			}
-			// Докблок сбрасывается любым токеном, кроме цепочки модификаторов, чтобы не приписать метод чужой докблок.
+			// The docblock is cleared by any token other than a modifier chain, so a method is not assigned another method's docblock.
 			if (! ( is_array($tok) && in_array($tok[0], [ T_PUBLIC, T_PRIVATE, T_PROTECTED, T_STATIC, T_FUNCTION, T_WHITESPACE ], true) )) {
 				$doc = null;
 			}

@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Рабочий процесс класса H1a: читает манифест зависимостей PRO от Free и печатает отсутствующие во Free
- * члены. Свой процесс нужен потому, что манифест объявляет класс с фиксированным именем — второй прогон в том же
- * процессе его не переопределит. Классы Free грузятся по требованию из `$argv[2]` (раскладка как у реального
- * psr-4 PRO: `Plathix\*` → `src/*` Free); WordPress и PRO целиком не грузятся.
+ * H1a class worker: reads the PRO-to-Free dependency manifest and prints members missing from Free.
+ * A separate process is needed because the manifest declares a class with a fixed name—the second run in the same
+ * process would not redefine it. Free classes are loaded on demand from `$argv[2]` (layout matching the real
+ * psr-4 PRO: `Plathix\*` → `src/*` Free); WordPress and PRO are not loaded in full.
  *
  * @var list<string> $argv
  */
@@ -29,7 +29,7 @@ spl_autoload_register(
 require $manifestPath;
 
 $missing = [];
-// Класс объявляется манифестом из `$argv[1]` в момент запуска, статический анализ его не видит.
+// The class is declared by the manifest from `$argv[1]` at runtime, so static analysis cannot see it.
 $dependencies = constant( '\PlathixPro\DevContracts\FreeDependencyManifest::DEPENDENCIES' );
 foreach ( (array) $dependencies as $fqcn => $members ) {
 	if ( ! class_exists( $fqcn ) && ! interface_exists( $fqcn ) && ! trait_exists( $fqcn ) ) {

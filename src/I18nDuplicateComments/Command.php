@@ -8,10 +8,10 @@ use Plathix\DevBin\Runnable;
 
 
 /**
- * CLI гейта дублей комментариев переводчика:
- * `check-i18n-duplicate-translator-comments (--repo=<корень репозитория> | <каталог-источник> ...)`.
- * С `--repo` каталоги берутся из `source_paths` файла `bin/build-i18n.config.json` репозитория (единственный
- * владелец списка). Выход: 0 — конфликтов нет; 1 — есть; 2 — нет аргументов, конфига или каталога.
+ * CLI gate for duplicate translator comments:
+ * `check-i18n-duplicate-translator-comments (--repo=<repository root> | <source directory> ...)`.
+ * With `--repo`, directories are taken from `source_paths` in the repository's `bin/build-i18n.config.json` file (the sole
+ * owner of the list). Exit codes: 0 — no conflicts; 1 — conflicts found; 2 — missing arguments, config, or directory.
  */
 final class Command implements Runnable
 {
@@ -33,7 +33,7 @@ final class Command implements Runnable
 			}
 		}
 		if ($roots === []) {
-			fwrite($err, "Usage: check-i18n-duplicate-translator-comments (--repo=<корень> | <каталог-источник> ...)\n");
+			fwrite($err, "Usage: check-i18n-duplicate-translator-comments (--repo=<root> | <source directory> ...)\n");
 			return 2;
 		}
 		try {

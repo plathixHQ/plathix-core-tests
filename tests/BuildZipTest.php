@@ -8,15 +8,19 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Конвейер сборки ZIP по профилям продукта: шаги, имя и псевдоним, проверки из профиля, доставка. Репозиторий —
- * настоящий git, `zip` и `unzip` — настоящие, вырезатель комментариев — настоящий.
+ * ZIP build pipeline by product profiles: steps, name and alias, profile checks, delivery. The repository is a real git
+ * repository, `zip` and `unzip` are real, and the comment stripper is real.
  */
 final class BuildZipTest extends TestCase
 {
 	private PluginTree $tree;
+	/** Own temp directory of the test: the build's stage directories go here, so other processes using the shared temp directory cannot disturb the comparisons. */
+	private string $tmp;
 
 	protected function setUp(): void
 	{
+		$this->tmp = sys_get_temp_dir() . '/plx-bz-tmp-' . bin2hex(random_bytes(4));
+		mkdir($this->tmp);
 		$this->tree = new PluginTree('plathix');
 		$this->tree->put('plathix.php', "<?php\n/**\n * Plugin Name: T\n * Version:           1.0.0\n */\n// internal note\n");
 		$this->tree->put('includes/bootstrap.php', "<?php\ndefine('PLATHIX_VERSION', '1.0.0');\n");
@@ -35,6 +39,7 @@ final class BuildZipTest extends TestCase
 	protected function tearDown(): void
 	{
 		$this->tree->remove();
+		TempTree::remove($this->tmp);
 	}
 
 	/** @param array<string,mixed> $build */
@@ -54,7 +59,7 @@ final class BuildZipTest extends TestCase
 	/** @return array{0:int,1:string,2:string} */
 	private function build(string ...$args): array
 	{
-		return CoreBin::run('build-zip', array_values(array_merge([ $this->tree->root ], $args)));
+		return CoreBin::run('build-zip', array_values(array_merge([ $this->tree->root ], $args)), [ 'TMPDIR' => $this->tmp ]);
 	}
 
 	/** @return array<string,string> */
@@ -89,7 +94,7 @@ final class BuildZipTest extends TestCase
 
 	public function testTestBuildProducesAVersionedZipWithoutDevAndBuildOnlyFiles(): void
 	{
-		$before = glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [];
+		$before = glob($this->tmp . '/plx-buildzip-test.*') ?: [];
 		[ $rc, $out, $err ] = $this->build();
 		self::assertSame(0, $rc, $err);
 		$r = $this->report($out);
@@ -101,7 +106,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame([ 'plathix/includes/bootstrap.php', 'plathix/plathix.php', 'plathix/readme.txt', 'plathix/src/A.php', 'plathix/uninstall.php' ], array_keys($entries));
 		self::assertSame("<?php\nfinal class A {}\n", $entries['plathix/src/A.php']);
 		self::assertStringContainsString("'PLATHIX_VERSION', '1.0.0'", $entries['plathix/includes/bootstrap.php']);
-		self::assertSame($before, glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [], 'stage удалён после успешной сборки');
+		self::assertSame($before, glob($this->tmp . '/plx-buildzip-test.*') ?: [], 'stage removed after successful build');
 	}
 
 	public function testReleaseNameHasNoTestSuffix(): void
@@ -123,9 +128,9 @@ final class BuildZipTest extends TestCase
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('the verification verify-fail failed', $err);
 		self::assertStringContainsString('gate saw', $err);
-		self::assertMatchesRegularExpression('~^STAGE=/tmp/plx-buildzip-test\.~m', $out);
-		self::assertSame([], glob($this->tree->root . '/builds/*.zip') ?: [], 'ничего не доставлено');
-		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+		self::assertMatchesRegularExpression('~^STAGE=' . preg_quote($this->tmp, '~') . '/plx-buildzip-test\.~m', $out);
+		self::assertSame([], glob($this->tree->root . '/builds/*.zip') ?: [], 'nothing was delivered');
+		foreach (glob($this->tmp . '/plx-buildzip-test.*') ?: [] as $left) {
 			TempTree::remove($left);
 		}
 	}
@@ -136,7 +141,7 @@ final class BuildZipTest extends TestCase
 		[ $rc, , $err ] = $this->build();
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('is not installed', $err);
-		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+		foreach (glob($this->tmp . '/plx-buildzip-test.*') ?: [] as $left) {
 			TempTree::remove($left);
 		}
 	}
@@ -144,12 +149,12 @@ final class BuildZipTest extends TestCase
 	public function testUnknownStepAndAnEmptyStageStopTheBuild(): void
 	{
 		$this->profiles([ 'steps' => [ 'no-such-step' ] ]);
-		self::assertStringContainsString('неизвестный шаг сборки: no-such-step', $this->build()[2]);
+		self::assertStringContainsString('unknown build step: no-such-step', $this->build()[2]);
 		$this->profiles([ 'steps' => [] ]);
 		[ $rc, , $err ] = $this->build();
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('stage dir is missing or empty', $err);
-		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+		foreach (glob($this->tmp . '/plx-buildzip-test.*') ?: [] as $left) {
 			TempTree::remove($left);
 		}
 	}
@@ -161,7 +166,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('is a directory — the alias cannot be published over it', $err);
 		self::assertSame([], glob($this->tree->root . '/builds/plathix-*.zip') ?: []);
-		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+		foreach (glob($this->tmp . '/plx-buildzip-test.*') ?: [] as $left) {
 			TempTree::remove($left);
 		}
 	}
@@ -176,7 +181,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame([ 2, 2, 1 ], $codes);
 	}
 
-	/** Держит блокировку дерева на `$seconds`, записав в файл «держателя»; возвращает процесс. */
+	/** Holds the tree lock for `$seconds`, writing the holder to a file; returns the process. */
 	private function holdLock(int $seconds): mixed
 	{
 		$file = $this->tree->root . '/.build.lock';
@@ -213,7 +218,7 @@ final class BuildZipTest extends TestCase
 		$nop = sys_get_temp_dir() . '/plx-noflock-' . bin2hex(random_bytes(4));
 		mkdir($nop);
 		symlink((string) trim((string) shell_exec('command -v node')), $nop . '/node');
-		[ $rc, , $err ] = CoreBin::run('build-zip', [ $this->tree->root ], [ 'PATH' => $nop ]);
+		[ $rc, , $err ] = CoreBin::run('build-zip', [ $this->tree->root ], [ 'PATH' => $nop, 'TMPDIR' => $this->tmp ]);
 		TempTree::remove($nop);
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('flock not found — the build lock cannot be taken, build cancelled (fail-closed)', $err);
@@ -222,14 +227,14 @@ final class BuildZipTest extends TestCase
 	public function testReportCarriesTheHumanReadableSize(): void
 	{
 		[ , $out ] = $this->build();
-		self::assertStringNotContainsString('version bumped', $out, 'вывод шагов не попадает в отчёт');
+		self::assertStringNotContainsString('version bumped', $out, 'step output is not included in the report');
 		self::assertMatchesRegularExpression('~^SIZE=\d+([.,]\d)?[KM]?$~m', $out);
 	}
 
 	public function testStaleStagesOlderThanADayAreRemovedAndFreshOnesKept(): void
 	{
-		$old   = sys_get_temp_dir() . '/plx-buildzip-test.stale' . bin2hex(random_bytes(3));
-		$fresh = sys_get_temp_dir() . '/plx-buildzip-test.fresh' . bin2hex(random_bytes(3));
+		$old   = $this->tmp . '/plx-buildzip-test.stale' . bin2hex(random_bytes(3));
+		$fresh = $this->tmp . '/plx-buildzip-test.fresh' . bin2hex(random_bytes(3));
 		mkdir($old);
 		mkdir($fresh);
 		touch($old, time() - 3 * 86400);
@@ -239,8 +244,8 @@ final class BuildZipTest extends TestCase
 		TempTree::remove($old);
 		TempTree::remove($fresh);
 		self::assertSame(0, $rc);
-		self::assertTrue($oldGone, 'старый остаток удалён');
-		self::assertTrue($freshStays, 'свежий каталог (чужая идущая сборка) не тронут');
+		self::assertTrue($oldGone, 'old residue was removed');
+		self::assertTrue($freshStays, 'fresh directory (another ongoing build) was left untouched');
 	}
 
 	public function testGeneratedAssetsAreCopiedAndStrippedAndEmptyAssetsStopTheBuild(): void
@@ -255,7 +260,7 @@ final class BuildZipTest extends TestCase
 		self::assertSame(0, $rc, $err);
 		$r = $this->report($out);
 		$entries = $this->entries($r['OUT']);
-		self::assertSame("a { color: red; }\n", $entries['plathix/assets/css/app.css'], 'комментарии сгенерированных ассетов вырезаны');
+		self::assertSame("a { color: red; }\n", $entries['plathix/assets/css/app.css'], 'comments in generated assets were stripped');
 		self::assertSame("<?php\nreturn array();\n", $entries['plathix/assets/js/app.asset.php']);
 		TempTree::remove($this->tree->root . '/assets/js');
 		mkdir($this->tree->root . '/assets/js', 0700);
@@ -263,7 +268,7 @@ final class BuildZipTest extends TestCase
 		[ $rc, , $err ] = $this->build();
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('is missing or empty — run build-assets first.', $err);
-		foreach (glob(sys_get_temp_dir() . '/plx-buildzip-test.*') ?: [] as $left) {
+		foreach (glob($this->tmp . '/plx-buildzip-test.*') ?: [] as $left) {
 			TempTree::remove($left);
 		}
 	}
@@ -286,7 +291,9 @@ final class BuildZipTest extends TestCase
 			$procs[ $name ] = proc_open(
 				[ CoreBin::node(), \Plathix\DevBin\Support\CoreBin::script('build-zip'), $root ],
 				[ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $logs[ $name ], 'w' ], 2 => [ 'file', '/dev/null', 'w' ] ],
-				$pipes
+				$pipes,
+				null,
+				array_merge(getenv(), [ 'TMPDIR' => $this->tmp ])
 			);
 		}
 		foreach ($procs as $proc) {

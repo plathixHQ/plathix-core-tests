@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Plathix\DevBin\TokenEquivalence;
 
 /**
- * «Что не должно меняться при вырезании комментариев»: поток значимых токенов PHP, HTML без комментариев и токены
- * JS-зон (скрипты внутри HTML и буферов `ob_start()`), CSS без комментариев. Два текста «одинаковы по токенам», если
- * строки, которые возвращают эти функции, равны.
+ * “What must not change when comments are removed”: a stream of significant PHP tokens, HTML without comments, and
+ * tokens from JS zones (scripts inside HTML and `ob_start()` buffers), plus CSS without comments. Two texts are
+ * “token-equivalent” if the strings returned by these functions are equal.
  */
 final class Filter
 {
-	/** Токены PHP, HTML и JS-зон одного PHP-файла в одной строке. Без лексера JS (Peast) зоны не разбираются. */
+	/** Tokens from the PHP, HTML, and JS zones of one PHP file on a single line. Without the JS lexer (Peast), zones are not parsed. */
 	public static function php(string $src, bool $jsLexer): string
 	{
 		$code       = [];
@@ -95,7 +95,7 @@ final class Filter
 		return $out;
 	}
 
-	/** CSS без комментариев и пробелов; строки и `url(...)` без кавычек не трогаются. */
+	/** CSS without comments and whitespace; strings and unquoted `url(...)` are left untouched. */
 	public static function css(string $s): string
 	{
 		$n   = strlen($s);

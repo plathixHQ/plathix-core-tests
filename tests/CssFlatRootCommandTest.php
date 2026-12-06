@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\CssFlatRoot\Command;
 use Plathix\DevBin\Support\Process;
 
-/** Новый плоский многословный CSS-класс: настоящий git-репозиторий, индекс и диапазон. */
+/** New flat multi-word CSS class: real git repository, index, and range. */
 final class CssFlatRootCommandTest extends TestCase
 {
 	private string $dir;
@@ -76,21 +76,21 @@ final class CssFlatRootCommandTest extends TestCase
 	public function testAMultiWordClassAlreadyInTheBaseTreeIsReused(): void
 	{
 		$this->css(".plathix-row-actions { display: flex; }\n");
-		self::assertSame(0, $this->check()[0], 'класс уже встречается в view.php базового состояния');
+		self::assertSame(0, $this->check()[0], 'class already occurs in view.php of the base state');
 	}
 
 	public function testAClassOnlyInTheIndexDoesNotCountAsExisting(): void
 	{
 		file_put_contents($this->dir . '/other.css', ".plathix-new-thing { a: 1; }\n");
 		$this->css(".plathix-new-thing { b: 2; }\n");
-		self::assertSame(1, $this->check()[0], 'в базе его нет — только в индексе');
+		self::assertSame(1, $this->check()[0], 'it is not in the base state — only in the index');
 	}
 
 	public function testRangeUsesItsLeftSideAsTheBase(): void
 	{
 		$this->css(".plathix-fresh-root { a: 1; }\n");
 		$this->git([ '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'add' ]);
-		self::assertSame(0, $this->check()[0], 'индекс пуст');
+		self::assertSame(0, $this->check()[0], 'index is empty');
 		self::assertSame(1, $this->check('HEAD~1..HEAD')[0]);
 	}
 

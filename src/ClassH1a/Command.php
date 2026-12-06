@@ -7,10 +7,10 @@ namespace Plathix\DevBin\ClassH1a;
 use Plathix\DevBin\Runnable;
 
 /**
- * CLI класса H1a «PRO потребляет Free-символ новее заявленного без guard»: `class-H1a <корень PRO> <src Free>`.
- * Читает тот же манифест `FreeDependencyManifest::DEPENDENCIES`, что и боевой гейт PRO, и проверяет его снаружи
- * на явном снимке — владение механикой не меняет. Выход: 0 — всё есть; 1 — нет аргументов либо есть отсутствующие
- * символы (они печатаются); 20 — нет манифеста (инфраструктура).
+ * CLI for the H1a class “PRO consumes a Free symbol newer than declared without a guard”: `class-H1a <PRO root> <Free src>`.
+ * Reads the same `FreeDependencyManifest::DEPENDENCIES` manifest as the production PRO gate and checks it externally
+ * against an explicit snapshot — ownership of the mechanism does not change. Exit: 0 — everything is present; 1 — arguments are missing or there are missing
+ * symbols (they are printed); 20 — manifest missing (infrastructure).
  */
 final class Command implements Runnable
 {

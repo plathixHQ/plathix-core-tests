@@ -8,9 +8,9 @@ use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\Support\Process;
 
 /**
- * Публикация снимка в публичное зеркало (`core-bin publish-snapshot publish|check-release`). Закрытый и публичный
- * репозитории — локальные голые репозитории; адрес origin выглядит как GitHub (подменён `insteadOf`), ответы GitHub API
- * отдаёт поддельный `gh` на PATH.
+ * Publication of a snapshot to a public mirror (`core-bin publish-snapshot publish|check-release`). The private and public
+ * repositories are local bare repositories; the origin URL looks like GitHub (`insteadOf` is overridden), and GitHub API
+ * responses are provided by a fake `gh` on PATH.
  */
 final class MirrorPublishTest extends TestCase
 {
@@ -84,7 +84,7 @@ final class MirrorPublishTest extends TestCase
 		file_put_contents($path, $text);
 	}
 
-	/** Поддельный `gh api`: статус коммита по контексту `main-guard` (combined status API) с заданным итогом. */
+	/** Fake `gh api`: the commit status for the `main-guard` context with the given state (success, failure, pending). */
 	private function ci(string $state): void
 	{
 		$json = (string) json_encode([ 'statuses' => [ [ 'context' => 'main-guard', 'state' => $state, 'target_url' => 'https://ci.example.invalid/1' ] ] ]);
@@ -129,7 +129,7 @@ final class MirrorPublishTest extends TestCase
 		[ $rc, $out, $err ] = $this->publish([ '--dry-run' ]);
 		self::assertSame(0, $rc, $err);
 		self::assertStringContainsString('DRY-RUN=', $out);
-		self::assertStringContainsString('была бы остановлена', $err);
+		self::assertStringContainsString('publication would be stopped', $err);
 		[ $rc, , $err ] = $this->publish();
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('BLOCKED: CI', $err);
@@ -164,7 +164,7 @@ final class MirrorPublishTest extends TestCase
 	{
 		[ $rc, , $err ] = $this->publish([], [ 'PLX_PUBLISH_SKIP_CI_GATE' => '1' ]);
 		self::assertSame(0, $rc, $err);
-		self::assertStringContainsString('ОБОЙДЕНА', $err);
+		self::assertStringContainsString('check BYPASSED (PLX_PUBLISH_SKIP_CI_GATE=1)', $err);
 	}
 
 	public function testTheMessageMustSayWhatChangedAndPassTheRules(): void
@@ -191,7 +191,7 @@ final class MirrorPublishTest extends TestCase
 		$this->git($this->repo, 'push', '-q', 'origin', 'main');
 		[ $rc, , $err ] = $this->cmd('publish', $this->base . '/stage', [ '--message=' . $this->base . '/message.txt', '--message-rules=' . $this->base . '/rules.json' ]);
 		self::assertSame(1, $rc, 'the snapshot is of the previous commit');
-		self::assertStringContainsString('пересоберите снимок', $err);
+		self::assertStringContainsString('rebuild the snapshot', $err);
 		self::assertSame(0, $this->cmd('stage', $this->base . '/stage')[0]);
 		file_put_contents($this->repo . '/main.php', "<?php // uncommitted\n");
 		[ $rc, , $err ] = $this->cmd('publish', $this->base . '/stage', [ '--message=' . $this->base . '/message.txt', '--message-rules=' . $this->base . '/rules.json' ]);

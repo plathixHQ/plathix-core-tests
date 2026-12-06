@@ -10,20 +10,20 @@ use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
- * Доказательство «вырезание комментариев не меняет код»: `verify-token-equivalence <корень репозитория>`.
+ * Proof that “stripping comments does not change code”: `verify-token-equivalence <repository root>`.
  *
- * Каждый `src/**.php` и `resources/css/**.css` репозитория пропускается через вырезатель `core-bin`; поток токенов PHP,
- * HTML и JS-зон (при наличии лексера Peast в `vendor/autoload.php` продукта), а для CSS — текст без комментариев и
- * пробелов, должен остаться тем же. Любое различие — находка (файл и первая расходящаяся строка).
- * Вырезатель можно подменить (конструктор) — так тесты доказывают, что проверка вообще видит порчу кода.
- * Выход: 0 — токены сохранены; 1 — расхождения; 2 — честно проверить нельзя (нет файлов, вырезатель не отработал).
+ * Every `src/**.php` and `resources/css/**.css` file in the repository is passed through the `core-bin` stripper; the PHP,
+ * HTML, and JS-zone token stream (when the product's `vendor/autoload.php` provides the Peast lexer), and for CSS — the text
+ * without comments and whitespace, must remain the same. Any difference is a finding (the file and the first differing line).
+ * The stripper can be replaced (via the constructor), allowing tests to prove that the check actually detects code corruption.
+ * Exit codes: 0 — tokens preserved; 1 — differences found; 2 — cannot check honestly (no files, or the stripper failed).
  */
 final class Command implements Runnable
 {
 	/** @var callable(string,string):int|null */
 	private $stripper;
 
-	/** @param callable(string,string):int|null $stripper (каталог, путь автозагрузки) → код выхода; по умолчанию команда `core-bin` */
+	/** @param callable(string,string):int|null $stripper (directory, autoloader path) → exit code; by default, the `core-bin` command */
 	public function __construct(?callable $stripper = null)
 	{
 		$this->stripper = $stripper;
@@ -32,7 +32,7 @@ final class Command implements Runnable
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) !== 1 || ! is_dir($args[0])) {
-			fwrite($err, "Usage: verify-token-equivalence <корень репозитория>\n");
+			fwrite($err, "Usage: verify-token-equivalence <repository root>\n");
 			return 2;
 		}
 		$root     = rtrim($args[0], '/');
@@ -58,7 +58,7 @@ final class Command implements Runnable
 			}
 			foreach ([ $work . '/src', $work . '/css' ] as $dir) {
 				if ($this->strip($root, $dir, $autoload) !== 0) {
-					fwrite($err, "verify-token-equivalence: вырезатель комментариев не отработал над {$dir}\n");
+				fwrite($err, "verify-token-equivalence: comment stripper failed for {$dir}\n");
 					return 2;
 				}
 			}
@@ -66,7 +66,7 @@ final class Command implements Runnable
 			fwrite($err, 'verify-token-equivalence: ' . $e->getMessage() . "\n");
 			return 2;
 		} finally {
-			// каталог нужен до сравнения ниже, поэтому удаляется в конце
+			// The directory is needed for the comparison below, so it is removed at the end.
 		}
 		$bad = [];
 		foreach ($php as $rel) {

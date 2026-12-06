@@ -7,24 +7,24 @@ namespace Plathix\DevBin\OrphanVendor;
 use Plathix\DevBin\Runnable;
 
 /**
- * Механическая проверка «каждый .php внутри prod vendor-пакета достижим через composer autoload»:
- * `find-orphan-vendor-files <каталог сборки> <classmap.php> <psr4.php> <installed.json> <пакет>...`.
+ * Mechanical check that “every .php file inside a prod vendor package is reachable through composer autoload”:
+ * `find-orphan-vendor-files <build directory> <classmap.php> <psr4.php> <installed.json> <package>...`.
  *
- * Печатает по одной строке `vendor/<пакет>/<путь>` на файл без читателя; пустой вывод — всё покрыто.
- * Найденные файлы код выхода не меняют (решение «упасть или нет» — за вызывающим); выход 2 — входные
- * файлы не найдены или не читаются (проверку честно выполнить нельзя).
- * Исключений по точному пути нет: до первой подтверждённой живой находки они не заводятся.
+ * Prints one line `vendor/<package>/<path>` per file without a reader; empty output means everything is covered.
+ * Found files do not affect the exit code (the caller decides whether to fail); exit code 2 means the input
+ * files were not found or cannot be read (the check cannot be performed reliably).
+ * There are no exact-path exceptions: they are not added until the first confirmed live finding.
  */
 final class Command implements Runnable
 {
 	/**
-	 * Пакеты с собственной не-composer загрузкой: гейт не видит, какие файлы грузятся вручную, и давал бы
-	 * десятки ложных находок — пакет пропускается целиком.
+	 * Packages with their own non-composer loading: the gate cannot see which files are loaded manually and would
+	 * produce dozens of false findings, so the package is skipped entirely.
 	 *
 	 * @var array<string,string>
 	 */
 	private const NON_COMPOSER_PACKAGES = [
-		'woocommerce/action-scheduler' => 'собственный require-based bootstrap (action-scheduler.php), не composer autoload — см. scoper.inc.php',
+		'woocommerce/action-scheduler' => 'own require-based bootstrap (action-scheduler.php), not composer autoload — see scoper.inc.php',
 	];
 
 	private const CLASS_DECLARATION = '/^\s*(abstract\s+|final\s+)?(class|interface|trait|enum)\s+/mi';
@@ -32,20 +32,20 @@ final class Command implements Runnable
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) < 4) {
-			fwrite($err, "Usage: find-orphan-vendor-files <каталог сборки> <classmap.php> <psr4.php> <installed.json> [<пакет>...]\n");
+			fwrite($err, "Usage: find-orphan-vendor-files <build directory> <classmap.php> <psr4.php> <installed.json> [<package>...]\n");
 			return 2;
 		}
 		[ $stageDir, $classmapFile, $psr4File, $installedFile ] = $args;
 		$packages = array_slice($args, 4);
 		if (! is_file($classmapFile) || ! is_file($psr4File) || ! is_file($installedFile)) {
-			fwrite($err, "find-orphan-vendor-files: один из входных файлов не найден\n");
+			fwrite($err, "find-orphan-vendor-files: one of the input files was not found\n");
 			return 2;
 		}
 		$classmap  = require $classmapFile;
 		$psr4      = require $psr4File;
 		$installed = json_decode((string) file_get_contents($installedFile), true);
 		if (! is_array($classmap) || ! is_array($psr4) || ! is_array($installed)) {
-			fwrite($err, "find-orphan-vendor-files: входные файлы разобрать не удалось\n");
+			fwrite($err, "find-orphan-vendor-files: failed to parse the input files\n");
 			return 2;
 		}
 
@@ -127,8 +127,8 @@ final class Command implements Runnable
 	}
 
 	/**
-	 * Файл в PSR-4-каталоге считается читаемым, только если объявляет class/interface/trait/enum:
-	 * отдельный CLI-скрипт библиотеки без объявления autoload не загружает.
+	 * A file in a PSR-4 directory is considered readable only if it declares class/interface/trait/enum:
+	 * an autoload declaration does not load a library's standalone CLI script.
 	 *
 	 * @param list<string> $baseDirs
 	 */

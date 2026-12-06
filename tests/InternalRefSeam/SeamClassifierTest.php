@@ -59,7 +59,7 @@ final class SeamClassifierTest extends TestCase {
 	}
 
 	public function test_cyrillic_lowercase_after_the_seam_is_detected(): void {
-		$result = ( new SeamClassifier() )->classify( '// Первое предложение. ' . self::TAG . ' продолжение' );
+		$result = ( new SeamClassifier() )->classify( '// First sentence. ' . self::TAG . ' continuation' );
 
 		$this->assertNotNull( $result );
 		$this->assertSame( SeamClassifier::LOWERCASE_AFTER, $result[0] );

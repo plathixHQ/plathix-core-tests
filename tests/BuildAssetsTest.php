@@ -7,8 +7,8 @@ namespace Plathix\DevBin\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Сборка ассетов: пропуск, когда `assets/` не старше `resources/`; порядок шагов (зависимости, проверки профиля,
- * очистка выхода, webpack, копирование CSS, не вошедшего в сборку). `pnpm` и `npx` — заглушки, пишущие журнал вызовов.
+ * Asset build: skip when `assets/` is not older than `resources/`; step order (dependencies, profile checks,
+ * output cleanup, webpack, copying CSS not included in the build). `pnpm` and `npx` are stubs that write a call log.
  */
 final class BuildAssetsTest extends TestCase
 {
@@ -77,10 +77,10 @@ final class BuildAssetsTest extends TestCase
 		self::assertSame([ 'pnpm install --frozen-lockfile', 'gate one', 'npx wp-scripts build' ], $this->calls());
 		self::assertFileDoesNotExist($this->repo . '/assets/old.js');
 		self::assertFileDoesNotExist($this->repo . '/assets/old-rtl.css');
-		self::assertFileExists($this->repo . '/assets/keep.txt', 'файлы других типов не трогаются');
-		self::assertFileExists($this->repo . '/assets/css/orphan.css', 'не подключённый CSS копируется');
-		self::assertFileDoesNotExist($this->repo . '/assets/css/imported.css', 'CSS, подключённый из JS, не копируется');
-		self::assertSame('built', trim((string) file_get_contents($this->repo . '/assets/css/built.css')), 'уже собранный CSS не затирается');
+		self::assertFileExists($this->repo . '/assets/keep.txt', 'files of other types are not touched');
+		self::assertFileExists($this->repo . '/assets/css/orphan.css', 'unconnected CSS is copied');
+		self::assertFileDoesNotExist($this->repo . '/assets/css/imported.css', 'CSS imported from JS is not copied');
+		self::assertSame('built', trim((string) file_get_contents($this->repo . '/assets/css/built.css')), 'already-built CSS is not overwritten');
 	}
 
 	public function testSkipsWhenAssetsAreNotOlderThanSources(): void
@@ -127,7 +127,7 @@ final class BuildAssetsTest extends TestCase
 		[ $rc ] = $this->build([ 'FAIL_TOOL' => 'gate' ]);
 		self::assertSame(9, $rc);
 		self::assertSame([ 'pnpm install --frozen-lockfile', 'gate ' ], $this->calls());
-		self::assertFileExists($this->repo . '/assets/old.js', 'выход не очищен, пока проверки не прошли');
+		self::assertFileExists($this->repo . '/assets/old.js', 'output is not cleaned until checks pass');
 	}
 
 	public function testFailedInstallAndFailedWebpackKeepTheirCodes(): void
