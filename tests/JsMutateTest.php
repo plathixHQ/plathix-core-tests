@@ -128,7 +128,7 @@ final class JsMutateTest extends TestCase
 	{
 		$this->put('calc.js', "export function big( v ) {\n\treturn v > 10;\n}\n\nexport function small( v ) {\n\treturn v < 5;\n}\n");
 		$this->put('__tests__/calc.test.js', "import { big, small } from '../calc.js';\nit( 'runs', () => { expect( () => [ big( 1 ), small( 1 ) ] ).not.toThrow(); } );\n");
-		$git = static fn (string ...$a): array => Process::run([ 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...$a ], self::$product);
+		$git = static fn (string ...$a): array => Process::run(array_values([ 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...$a ]), self::$product);
 		@TempTree::remove(self::$product . '/.git');
 		$git('init', '-q', '.');
 		$git('add', '-A');
@@ -202,7 +202,7 @@ final class JsMutateTest extends TestCase
 		$this->put('__tests__/cap.test.js', "import { one } from '../cap.js';\nit( 'records its limits', () => {\n\tconst { execSync } = require( 'child_process' );\n\trequire( 'fs' ).writeFileSync( process.env.CAP_OUT, JSON.stringify( { ulimit: execSync( 'ulimit -v', { shell: '/bin/sh' } ).toString().trim(), node: process.env.NODE_OPTIONS || '' } ) );\n\texpect( one() ).toBe( 1 );\n} );\n");
 	}
 
-	/** @return array{ulimit:string,node:string}|null */
+	/** @return array<string,mixed>|null */
 	private function limitsSeenByJest(string $script): ?array
 	{
 		$this->capScenario();
@@ -217,7 +217,7 @@ final class JsMutateTest extends TestCase
 	{
 		$seen = $this->limitsSeenByJest(CoreBin::script('js-mutate', self::$product));
 		self::assertSame('6291456', $seen['ulimit'] ?? null, 'jest runs under the virtual-memory cap');
-		self::assertStringContainsString('--max-old-space-size=2048', $seen['node'] ?? '', 'and under the old-space cap');
+		self::assertStringContainsString('--max-old-space-size=2048', (string) ($seen['node'] ?? ''), 'and under the old-space cap');
 		[ $rc, $out ] = $this->mutate([ '--all', '--files', 'web/js/cap.js' ], [ 'PLX_MUTATE_MEMORY_KB' => 'lots' ]);
 		self::assertSame(2, $rc, 'a cap that is not a number is refused, not ignored: ' . $out);
 	}
