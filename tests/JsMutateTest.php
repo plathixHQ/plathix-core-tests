@@ -120,7 +120,7 @@ final class JsMutateTest extends TestCase
 	{
 		$this->put('calc.js', "export function big( v ) {\n\treturn v > 10;\n}\n\nexport function small( v ) {\n\treturn v < 5;\n}\n");
 		$this->put('__tests__/calc.test.js', "import { big, small } from '../calc.js';\nit( 'runs', () => { expect( () => [ big( 1 ), small( 1 ) ] ).not.toThrow(); } );\n");
-		$git = static fn (string ...$a): array => Process::isolatedGit(self::$product, array_values([ '-c', 'user.name=t', '-c', 'user.email=t@t', ...$a ]));
+		$git = static fn (string ...$a): array => Process::run(array_values([ 'git', '-C', self::$product, '-c', 'user.name=t', '-c', 'user.email=t@t', ...$a ]));
 		@TempTree::remove(self::$product . '/.git');
 		$git('init', '-q', '.');
 		$git('add', '-A');

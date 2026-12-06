@@ -31,6 +31,7 @@ final class Process
 	 */
 	public static function runSplit(array $command, ?string $cwd = null, array $env = [], ?string $stdin = null, ?array $baseEnv = null): array
 	{
+		$baseEnv ??= self::gitEnvironment($command, $cwd);
 		$proc = proc_open(
 			$command,
 			[ 0 => $stdin === null ? [ 'file', '/dev/null', 'r' ] : [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ],
@@ -51,18 +52,49 @@ final class Process
 	}
 
 	/**
-	 * Runs git against the repository in $dir and nothing else: the repository variables of the outer process (`GIT_DIR`,
-	 * `GIT_WORK_TREE`, `GIT_INDEX_FILE`…) are removed, because inside a commit hook they point at the repository being committed,
-	 * and a `git init` or `git config` that inherited them would rewrite that repository instead of $dir. For throw-away
-	 * repositories; a check of the repository the hook runs in uses `run()` and keeps the hook's environment.
+	 * The environment for a git command that works in a directory other than the repository the process itself runs in.
 	 *
-	 * @param  list<string> $args arguments after `git -C <dir>`
-	 * @return array{code:int,output:string}
+	 * Inside a commit hook `GIT_DIR` (and `GIT_INDEX_FILE`, `GIT_WORK_TREE`…) name the repository being committed and override the
+	 * `-C <dir>` of the command: a `git init` or `git config` aimed at a throw-away directory would rewrite that repository instead
+	 * (it becomes a bare one). So when the command names a directory (`-C <dir>`, or the target of `init`) outside the outer
+	 * repository, the repository variables are dropped. A command aimed at the outer repository itself, or one that names no
+	 * directory (it follows the working directory, as a hook check of the staged index does), keeps the environment.
+	 *
+	 * @param  list<string> $command
+	 * @return array<string,string|false>|null the environment to use instead of the inherited one, null — inherit
 	 */
-	public static function isolatedGit(string $dir, array $args): array
+	private static function gitEnvironment(array $command, ?string $cwd): ?array
 	{
-		$env = array_filter(getenv(), static fn ($name): bool => ! str_starts_with((string) $name, 'GIT_'), ARRAY_FILTER_USE_KEY);
-		$r   = self::runSplit(array_merge([ 'git', '-C', $dir ], $args), null, [], null, $env);
-		return [ 'code' => $r['code'], 'output' => $r['stdout'] . $r['stderr'] ];
+		if (($command[0] ?? '') !== 'git' || getenv('GIT_DIR') === false && getenv('GIT_INDEX_FILE') === false && getenv('GIT_WORK_TREE') === false) {
+			return null;
+		}
+		$target = null;
+		$i      = array_search('-C', $command, true);
+		if (is_int($i) && isset($command[$i + 1])) {
+			$target = $command[$i + 1];
+		} elseif (($command[1] ?? '') === 'init' && count($command) > 2 && ! str_starts_with((string) end($command), '-')) {
+			$target = (string) end($command);
+		}
+		if (null === $target) {
+			return null;
+		}
+		$target = realpath($target) ?: $target;
+		$outer  = self::outerRepositoryTop($cwd);
+		if (null !== $outer && ($target === $outer || str_starts_with($target . '/', $outer . '/'))) {
+			return null;
+		}
+		return array_filter(getenv(), static fn ($name): bool => ! str_starts_with((string) $name, 'GIT_'), ARRAY_FILTER_USE_KEY);
+	}
+
+	/** Top-level directory of the repository the process environment points at, null when it cannot be told. */
+	private static function outerRepositoryTop(?string $cwd): ?string
+	{
+		$proc = proc_open([ 'git', 'rev-parse', '--show-toplevel' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, $cwd);
+		if (! is_resource($proc)) {
+			return null;
+		}
+		$out = trim((string) stream_get_contents($pipes[1]));
+		stream_get_contents($pipes[2]);
+		return proc_close($proc) === 0 && $out !== '' ? (realpath($out) ?: $out) : null;
 	}
 }
