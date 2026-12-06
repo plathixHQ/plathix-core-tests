@@ -202,13 +202,16 @@ final class JsMutateTest extends TestCase
 		$this->put('__tests__/cap.test.js', "import { one } from '../cap.js';\nit( 'records its limits', () => {\n\tconst { execSync } = require( 'child_process' );\n\trequire( 'fs' ).writeFileSync( process.env.CAP_OUT, JSON.stringify( { ulimit: execSync( 'ulimit -v', { shell: '/bin/sh' } ).toString().trim(), node: process.env.NODE_OPTIONS || '' } ) );\n\texpect( one() ).toBe( 1 );\n} );\n");
 	}
 
-	/** @return array<string,mixed>|null */
-	private function limitsSeenByJest(string $script): ?array
+	/**
+	 * @param  array<string,string> $env
+	 * @return array<string,mixed>|null
+	 */
+	private function limitsSeenByJest(string $script, array $env = []): ?array
 	{
 		$this->capScenario();
 		$out = self::$work . '/cap.json';
 		@unlink($out);
-		$this->mutate([ '--all', '--kind', 'return-undefined', '--files', 'web/js/cap.js' ], [ 'CAP_OUT' => $out, 'PLX_MUTATE_MEMORY_KB' => '6291456' ], $script);
+		$this->mutate([ '--all', '--kind', 'return-undefined', '--files', 'web/js/cap.js' ], array_merge([ 'CAP_OUT' => $out, 'PLX_MUTATE_MEMORY_KB' => '6291456' ], $env), $script);
 		$data = is_file($out) ? json_decode((string) file_get_contents($out), true) : null;
 		return is_array($data) ? $data : null;
 	}
@@ -220,6 +223,58 @@ final class JsMutateTest extends TestCase
 		self::assertStringContainsString('--max-old-space-size=2048', (string) ($seen['node'] ?? ''), 'and under the old-space cap');
 		[ $rc, $out ] = $this->mutate([ '--all', '--files', 'web/js/cap.js' ], [ 'PLX_MUTATE_MEMORY_KB' => 'lots' ]);
 		self::assertSame(2, $rc, 'a cap that is not a number is refused, not ignored: ' . $out);
+	}
+
+	public function testTheEnvironmentCannotSwitchTheMemoryLimitOff(): void
+	{
+		$seen = $this->limitsSeenByJest(CoreBin::script('js-mutate', self::$product), [ 'PLX_MUTATE_LIMITED' => '1' ]);
+		self::assertNotNull($seen, 'jest did not run');
+		self::assertSame('6291456', $seen['ulimit'] ?? null, 'a marker in the environment does not make an uncapped process capped');
+	}
+
+	public function testFailuresOfTheRunAreExitTwo(): void
+	{
+		$this->put('calc.js', self::CALC);
+		$this->put('__tests__/calc.test.js', self::DENSE);
+		[ $rc, $out ] = $this->mutate([ '--all', '--kind', 'no-such-kind', '--files', 'web/js/calc.js' ]);
+		self::assertSame(2, $rc, 'an unknown mutation kind: ' . $out);
+		[ $rc, $out ] = $this->mutate([ '--all', '--files', 'web/js/no-such-file.js' ]);
+		self::assertSame(2, $rc, 'a missing file: ' . $out);
+		$this->put('__tests__/calc.test.js', "import { big } from '../calc.js';\nit( 'red on its own', () => { expect( big( 1 ) ).toBe( true ); } );\n");
+		[ $rc, $out ] = $this->mutate([ '--all', '--files', 'web/js/calc.js' ]);
+		self::assertSame(2, $rc, 'a red baseline proves nothing: ' . $out);
+		[ $rc, $out ] = $this->mutate([ '--files', 'web/js/calc.js' ]);
+		self::assertSame(2, $rc, 'neither --base nor --all: ' . $out);
+	}
+
+	/**
+	 * The signal reaches the process that does the work (the wrapper forwards it), and the work ends with the file restored.
+	 * The mutator handles a signal between mutants, not in the middle of a jest run (the run is synchronous), so the end comes
+	 * after the current mutant at the latest — bounded by --timeout.
+	 */
+	public function testStoppingTheMutatorRestoresTheMutatedFile(): void
+	{
+		$original = "export function seven() {\n\treturn 7;\n}\n";
+		$this->put('uncaught.js', $original);
+		$this->put('__tests__/uncaught.test.js', "import { seven } from '../uncaught.js';\nit( 'seven', () => {\n\tif ( seven() === undefined ) {\n\t\tconst end = Date.now() + 60000;\n\t\twhile ( Date.now() < end ) {}\n\t}\n\texpect( typeof seven() ).toBe( 'number' );\n} );\n");
+		$proc = proc_open([ 'node', CoreBin::script('js-mutate', self::$product), '--all', '--kind', 'return-undefined', '--files', 'web/js/uncaught.js', '--timeout', '5' ], [ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, sys_get_temp_dir(), array_merge(getenv(), [ 'PLATHIX_PRODUCT_ROOT' => self::$product ]));
+		self::assertIsResource($proc);
+		$file     = self::$product . '/web/js/uncaught.js';
+		$deadline = microtime(true) + 90;
+		while (microtime(true) < $deadline && ! str_contains((string) file_get_contents($file), 'return undefined')) {
+			usleep(100000);
+		}
+		self::assertStringContainsString('return undefined', (string) file_get_contents($file), 'the mutant was never written: the scenario is broken');
+		$pid = (int) proc_get_status($proc)['pid'];
+		posix_kill($pid, SIGTERM);
+		$deadline = microtime(true) + 60;
+		do {
+			usleep(200000);
+			$status = proc_get_status($proc);
+		} while ($status['running'] && microtime(true) < $deadline);
+		self::assertFalse($status['running'], 'the wrapper must end when it is stopped');
+		self::assertSame($original, (string) file_get_contents($file), 'the mutated file is put back when the mutator is stopped');
+		proc_close($proc);
 	}
 
 	/**
@@ -244,7 +299,7 @@ final class JsMutateTest extends TestCase
 		$this->put('empty.js', "export const x = 1;\n");
 		$this->put('__tests__/empty.test.js', "import { x } from '../empty.js';\nit( 'x', () => { expect( x ).toBe( 1 ); } );\n");
 		[ $rc ] = $this->mutate([ '--all', '--files', 'web/js/empty.js' ], [], $copy . '/bin/js-mutate.js');
-		self::assertNotSame(2, $rc, 'without the refusal an empty set is green — D-ENG4: testAnEmptySetOfMutantsIsExitTwoNotSuccess turns red on it');
+		self::assertSame(0, $rc, 'without the refusal an empty set is green — D-ENG4: testAnEmptySetOfMutantsIsExitTwoNotSuccess turns red on it');
 	}
 
 	public function testDiversionUncaughtIsCrashIsNoticed(): void
@@ -252,7 +307,7 @@ final class JsMutateTest extends TestCase
 		$copy = $this->diverted('src/js-mutate/js-mutate.js', "/return 'uncaught';/", "return 'tool';");
 		$this->uncaughtScenario();
 		[ $rc ] = $this->mutate([ '--all', '--kind', 'return-undefined', '--files', 'web/js/uncaught.js' ], [], $copy . '/bin/js-mutate.js');
-		self::assertNotSame(0, $rc, 'without telling "uncaught" from "crashed" the scenario is a tool failure — D-ENG5: testAnUncaughtProductErrorOnAMutantIsCaughtAndCountedSeparately turns red on it');
+		self::assertSame(2, $rc, 'without telling "uncaught" from "crashed" the scenario is a tool failure — D-ENG5: testAnUncaughtProductErrorOnAMutantIsCaughtAndCountedSeparately turns red on it');
 	}
 
 	public function testDiversionHardCodedRootIsNoticed(): void
@@ -261,7 +316,7 @@ final class JsMutateTest extends TestCase
 		$this->put('calc.js', self::CALC);
 		$this->put('__tests__/calc.test.js', self::DENSE);
 		[ $rc ] = $this->mutate([ '--all', '--files', 'web/js/calc.js' ], [], $copy . '/bin/js-mutate.js');
-		self::assertNotSame(0, $rc, 'a root taken from the place of the package finds no product — D-ENG6: testItRunsFromAnotherDirectoryAndRefusesWithoutARoot turns red on it');
+		self::assertSame(2, $rc, 'a root taken from the place of the package finds no product — D-ENG6: testItRunsFromAnotherDirectoryAndRefusesWithoutARoot turns red on it');
 	}
 
 	public function testDiversionBrokenCommandTurnsTheCanaryRed(): void
@@ -269,12 +324,14 @@ final class JsMutateTest extends TestCase
 		$copy = $this->diverted('bin/js-mutate.js', "/require\('\.\.\/src\/js-mutate\/js-mutate\.js'\)\.main\(\);/", 'process.exit(0);');
 		$r    = Process::run([ 'node', $copy . '/bin/js-mutate-canary.js' ], sys_get_temp_dir(), [ 'PLATHIX_PRODUCT_ROOT' => self::$product ]);
 		self::assertNotSame(0, $r['code'], 'a mutator that does nothing must not pass the canary — D-ENG7');
+		self::assertStringContainsString('FAIL', $r['output'], 'the canary names the failed check, it does not just stop');
 	}
 
 	public function testDiversionMemoryLimitRemovedIsNoticed(): void
 	{
-		$copy = $this->diverted('src/js-mutate/limit.js', "/if \(process\.env\.PLX_MUTATE_LIMITED === '1'\) \{/", 'if (true) {');
+		$copy = $this->diverted('src/js-mutate/limit.js', '/if \(alreadyLimited\(Number\(kb\)\)\) \{/', 'if (true) {');
 		$seen = $this->limitsSeenByJest($copy . '/bin/js-mutate.js');
+		self::assertNotNull($seen, 'TEST BROKEN: jest did not run on the diverted copy');
 		self::assertNotSame('6291456', $seen['ulimit'] ?? null, 'with the limit removed jest runs uncapped — D-ENG11: testTheMutatorNeverRunsWithoutTheMemoryLimit turns red on it');
 	}
 }
