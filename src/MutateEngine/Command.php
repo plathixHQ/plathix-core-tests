@@ -38,7 +38,8 @@ use Plathix\DevBin\Runnable;
  *   a record matching no mutation of an existing function (stale) returns code 2.
  * --skip-baseline: do not run tests without mutations (Free admission has already run them on this candidate); a red baseline then
  *   appears as CAUGHT for all mutants — use only where a green baseline is guaranteed.
- * Codes: 0 — all mutations caught (or nothing to mutate); 1 — there is a SURVIVED; 2 — cannot run.
+ * Codes: 0 — all mutations caught (or nothing to mutate in a narrow scope); 1 — there is a SURVIVED or an INVALID (a mutant that does not build: the place was not checked); 2 — cannot run
+ * (including an empty `--scope all`: "nothing to check" on a full scan means wrong paths, not success; and a `@mutation-skip` without a reason).
  * The original tree is unchanged on every exit: all edits are made in a copy, and the copy is removed.
  */
 final class Command implements Runnable
@@ -95,7 +96,8 @@ final class Command implements Runnable
 			$testCmd .= ' --filter ' . escapeshellarg('/^(?!.*(?:' . $o->skipTests . ')).*$/');
 		}
 
-		[$plan, $excluded] = (new Planner($o, (new ParserFactory())->createForNewestSupportedVersion()))->plan();
+		$planner = new Planner($o, (new ParserFactory())->createForNewestSupportedVersion());
+		[$plan, $excluded] = $planner->plan();
 
 		$tsv = $o->out !== null ? fopen($o->out, 'w') : null;
 		if ($o->out !== null && $tsv === false) {
@@ -103,6 +105,9 @@ final class Command implements Runnable
 		}
 		if ($tsv) {
 			fwrite($tsv, "file\tfunction\tmutation\tline\tdetail\tresult\tred_test\n");
+		}
+		if ($plan === [] && $o->scope === 'all') {
+			throw new CannotRun("scope all gave no engine function — the paths or the namespace list are wrong; \"nothing to check\" is false here");
 		}
 		if ($plan === []) {
 			fwrite($out, "mutate-engine: scope '{$o->scope}' contains no engine functions to mutate — nothing to check\n");
@@ -162,37 +167,46 @@ final class Command implements Runnable
 			}
 		}
 		$minutes = round((microtime(true) - $startedAt) / 60, 1);
-		return $this->finish($o, $report, $out, $rows, $excluded, $total, $survived, $invalid, $minutes);
+		return $this->finish($o, $report, $out, $rows, $excluded, $planner->skipped(), $total, $survived, $invalid, $minutes);
 	}
 
 	/**
 	 * @param resource                                                            $out
 	 * @param list<list<string>>                                                  $rows
 	 * @param list<array{row:array<string,mixed>,reason:string,approved_by:string}> $excluded
+	 * @param list<string>                                                        $skipped functions under `@mutation-skip`, with reasons
 	 */
-	private function finish(Options $o, Report $report, $out, array $rows, array $excluded, int $total, int $survived, int $invalid, float $minutes): int
+	private function finish(Options $o, Report $report, $out, array $rows, array $excluded, array $skipped, int $total, int $survived, int $invalid, float $minutes): int
 	{
 		$caught  = $total - $survived - $invalid;
 		$exCount = count($excluded);
 		fwrite($out, sprintf("mutate-engine: scope=%s mutations=%d caught=%d SURVIVED=%d INVALID=%d excluded=%d minutes=%s mode=%s\n", $o->scope, $total, $caught, $survived, $invalid, $exCount, $minutes, $o->mode));
-		$code   = $survived > 0 ? self::EXIT_SURVIVED : self::EXIT_OK; // MUT-EXIT: SURVIVED = violation (code 1)
+		$code   = ($survived > 0 || $invalid > 0) ? self::EXIT_SURVIVED : self::EXIT_OK; // MUT-EXIT: SURVIVED and INVALID (not checked) = violation (code 1)
 		$report_ = false;
 		if ($code === self::EXIT_SURVIVED && $o->mode === 'report') {
 			$code    = self::EXIT_OK;
 			$report_ = true;
 		}
 		$exNote = $exCount > 0 ? "; excluded by closed list: {$exCount}" : '';
-		$reason = $survived === 0
-			? "all {$caught} mutations caught{$exNote}"
-			: ($report_ ? "REPORT: {$survived} of {$total} survived (step does not block)" : "{$survived} of {$total} survived: lines not noticed by Free tests") . $exNote;
+		$reason = $survived === 0 && $invalid > 0
+			? "{$invalid} of {$total} mutants not checked (INVALID — they do not build): the engine did not check these places{$exNote}"
+			: ($survived === 0
+				? "all {$caught} mutations caught{$exNote}"
+				: ($report_ ? "REPORT: {$survived} of {$total} survived (step does not block)" : "{$survived} of {$total} survived: lines not noticed by Free tests") . $exNote);
 		$report->resultLine($code, $reason);
-		$summary = "### T10 mutation acceptance: " . ($survived === 0 ? 'GREEN' : ($report_ ? 'REPORT (non-blocking)' : 'RED')) . "\n\n"
+		$summary = "### T10 mutation acceptance: " . ($survived === 0 && $invalid === 0 ? 'GREEN' : ($report_ ? 'REPORT (non-blocking)' : 'RED')) . "\n\n"
 			. "| mutations | caught | survived | INVALID | excluded | minutes | mode |\n|---|---|---|---|---|---|---|\n"
 			. "| {$total} | {$caught} | {$survived} | {$invalid} | {$exCount} | {$minutes} | {$o->mode} |\n";
 		if ($exCount > 0) {
 			$summary .= "\n**Excluded by closed list** (not silently):\n\n";
 			foreach ($excluded as $x) {
 				$summary .= "- `{$x['row']['name']}` line {$x['row']['line']} ({$x['row']['kind']}) — {$x['reason']}; approved by: {$x['approved_by']}\n";
+			}
+		}
+		if ($skipped !== []) {
+			$summary .= "\n**Functions under @mutation-skip** (not mutated, the reason is in the docblock):\n\n";
+			foreach ($skipped as $why) {
+				$summary .= "- {$why}\n";
 			}
 		}
 		if ($survived > 0) {

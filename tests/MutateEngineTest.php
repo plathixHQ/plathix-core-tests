@@ -225,10 +225,13 @@ PHP;
 	protected function setUp(): void
 	{
 		file_put_contents(self::$fx . '/tests/bootstrap.php', self::BOOTSTRAP);
-		foreach ([ 'tests/OtherTest.php', 'tests/Other2Test.php', 'tests/KnownRedTest.php', 'tests/FormsTest.php', 'src/Core/Forms.php' ] as $extra) {
+		foreach ([ 'tests/OtherTest.php', 'tests/Other2Test.php', 'tests/KnownRedTest.php', 'tests/FormsTest.php', 'src/Core/Forms.php', 'src/Core/Skip.php' ] as $extra) {
 			if (is_file(self::$fx . '/' . $extra)) {
 				unlink(self::$fx . '/' . $extra);
 			}
+		}
+		if (is_dir(self::$fx . '/src/Blank')) {
+			TempTree::remove(self::$fx . '/src/Blank');
 		}
 	}
 
@@ -258,6 +261,48 @@ PHP;
 	private function proCalled(string ...$args): array
 	{
 		return $this->engineHere('--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', ...$args);
+	}
+
+	/**
+	 * @param  array<string,string> $env
+	 * @return array{0:int,1:string}
+	 */
+	private function proCalledEnv(array $env, string ...$args): array
+	{
+		return $this->engineEnv($env, dirname(__DIR__) . '/bin/mutate-engine', self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', ...$args);
+	}
+
+	/**
+	 * A directory with a `php` that fails every `php -l` (the mutants do not build: INVALID) and passes everything else to the real PHP.
+	 * Put in front of PATH it gives an INVALID mutant without relying on a real syntax error in the engine's output.
+	 */
+	private function failingLintPath(): string
+	{
+		$dir = self::$work . '/fakephp';
+		if (! is_dir($dir)) {
+			mkdir($dir, 0700, true);
+		}
+		$bin = var_export(PHP_BINARY, true);
+		file_put_contents($dir . '/php', "#!" . PHP_BINARY . "\n<?php\nif (( \$argv[1] ?? '' ) === '-l') {\n\tfwrite(STDERR, \"fake lint: parse error\\n\");\n\texit(255);\n}\n"
+			. "passthru(implode(' ', array_map('escapeshellarg', array_merge([ {$bin} ], array_slice(\$argv, 1)))), \$rc);\nexit(\$rc);\n");
+		chmod($dir . '/php', 0700);
+		return $dir . ':' . getenv('PATH');
+	}
+
+	/**
+	 * The engine whose one class is altered by $pattern → $replacement (the diversion). The altered class is loaded before the
+	 * package autoloader, which provides the rest. Returns the launcher script of this mutant.
+	 */
+	private function mutantEngine(string $class, string $pattern, string $replacement): string
+	{
+		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/' . $class . '.php');
+		$mutated = preg_replace($pattern, $replacement, $text, -1, $count);
+		self::assertSame(1, $count, "TEST BROKEN: the diversion in {$class} was not applied");
+		$mutantFile = self::$work . "/Mutant{$class}.php";
+		file_put_contents($mutantFile, (string) $mutated);
+		$launcher = self::$work . "/mutant-{$class}-engine.php";
+		file_put_contents($launcher, "<?php\nrequire " . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ";\nrequire " . var_export($mutantFile, true) . ";\nexit((new \\Plathix\\DevBin\\MutateEngine\\Command())->run(array_slice(\$argv, 1), STDOUT, STDERR));\n");
+		return $launcher;
 	}
 
 	private function fns(string ...$names): void
@@ -496,6 +541,73 @@ PHP;
 		self::assertNotEmpty($braceless, 'braceless if: no verdict');
 	}
 
+	public function testInvalidMutantIsAViolationInBlockModeAndOnlyReportedInReportMode(): void
+	{
+		$this->fns('Fix\Core\Calc::tight');
+		$env = [ 'PATH' => $this->failingLintPath() ];
+		[ $rc, $out ] = $this->proCalledEnv($env, '--mode', 'block');
+		self::assertSame(1, $rc, 'a mutant that does not build means the place was not checked: not green — ' . substr($out, 0, 1200));
+		self::assertMatchesRegularExpression('/INVALID=[1-9]/', $out);
+		self::assertStringContainsString('not checked', $out);
+		self::assertSame(0, $this->proCalledEnv($env, '--mode', 'report')[0], 'report mode does not block');
+	}
+
+	public function testEmptyScopeAllIsRefusedNotGreen(): void
+	{
+		mkdir(self::$fx . '/src/Blank', 0700, true);
+		file_put_contents(self::$fx . '/src/Blank/Nothing.php', "<?php\n\nnamespace Fix\\Blank;\n\nfinal class Nothing\n{\n}\n");
+		[ $rc, $out ] = $this->engineHere('--paths', 'src/Blank', '--scope', 'all', '--test-cmd', self::$testCmd);
+		self::assertSame(2, $rc, '“nothing to check” on a full scan means wrong paths, not success — ' . substr($out, 0, 600));
+		self::assertStringContainsString('scope all gave no engine function', $out);
+	}
+
+	public function testMutationSkipNeedsAReasonAndTheReasonIsShown(): void
+	{
+		$write = static function (string $doc): void {
+			file_put_contents(self::$fx . '/src/Core/Skip.php', "<?php\n\nnamespace Fix\\Core;\n\nfinal class Skip\n{\n\t{$doc}\n\tpublic function one(int \$a): int\n\t{\n\t\treturn \$a + 1;\n\t}\n}\n");
+		};
+		$this->fns('Fix\Core\Skip::one', 'Fix\Core\Calc::tight');
+		$write('/** @mutation-skip */');
+		[ $rc, $out ] = $this->proCalled();
+		self::assertSame(2, $rc, substr($out, 0, 600));
+		self::assertStringContainsString('@mutation-skip without a reason', $out);
+
+		$write('/** @mutation-skip equivalent: the sum is symmetric */');
+		$summary = self::$work . '/step-summary.md';
+		@unlink($summary);
+		[ $rc, $out ] = $this->proCalledEnv([ 'GITHUB_STEP_SUMMARY' => $summary ]);
+		self::assertLessThanOrEqual(1, $rc, substr($out, 0, 600));
+		$text = (string) @file_get_contents($summary);
+		self::assertStringContainsString('Functions under @mutation-skip', $text);
+		self::assertStringContainsString('equivalent: the sum is symmetric', $text);
+	}
+
+	public function testDiversionInvalidNotAViolationIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('Command', '/\(\$survived > 0 \|\| \$invalid > 0\) \? self::EXIT_SURVIVED/', '\$survived > 0 ? self::EXIT_SURVIVED');
+		$this->fns('Fix\Core\Calc::tight');
+		[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt');
+		self::assertSame(0, $rc, 'without “INVALID = violation” the run of the invalid mutants is green — D-ENG1: the check of code 1 turns red on this diversion');
+	}
+
+	public function testDiversionEmptyScopeAllGreenIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('Command', "/\\\$plan === \\[\\] && \\\$o->scope === 'all'/", 'false');
+		mkdir(self::$fx . '/src/Blank', 0700, true);
+		file_put_contents(self::$fx . '/src/Blank/Nothing.php', "<?php\n\nnamespace Fix\\Blank;\n\nfinal class Nothing\n{\n}\n");
+		$r = Process::run([ 'php', $mutant, self::$fx, '--paths', 'src/Blank', '--scope', 'all', '--test-cmd', self::$testCmd ]);
+		self::assertSame(0, $r['code'], 'without the refusal an empty full scan is green — D-ENG2: the check of code 2 turns red on this diversion');
+	}
+
+	public function testDiversionMutationSkipWithoutReasonAcceptedIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('MutationBuilder', "/if \\(!preg_match\\('\\/@mutation-skip/", "if (false && !preg_match('/@mutation-skip");
+		file_put_contents(self::$fx . '/src/Core/Skip.php', "<?php\n\nnamespace Fix\\Core;\n\nfinal class Skip\n{\n\t/** @mutation-skip */\n\tpublic function one(int \$a): int\n\t{\n\t\treturn \$a + 1;\n\t}\n}\n");
+		$this->fns('Fix\Core\Skip::one', 'Fix\Core\Calc::tight');
+		$r = Process::run([ 'php', $mutant, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt' ]);
+		self::assertNotSame(2, $r['code'], 'without the reason check a bare tag is accepted — D-ENG3: the check of code 2 turns red on this diversion');
+	}
+
 	public function testSkipTestsKnownRed(): void
 	{
 		file_put_contents(self::$fx . '/tests/KnownRedTest.php', self::KNOWN_RED);
@@ -507,7 +619,7 @@ PHP;
 	public function testDiversionSurvivedIsNotAViolationIsNoticed(): void
 	{
 		$text    = (string) file_get_contents(dirname(__DIR__) . '/src/MutateEngine/Command.php');
-		$mutated = preg_replace('/^(\t\t\$code\s+= )\$survived > 0 \? self::EXIT_SURVIVED : self::EXIT_OK; \/\/ MUT-EXIT.*$/m', '$1self::EXIT_OK;', $text, -1, $count);
+		$mutated = preg_replace('/^(\t\t\$code\s+= )\(\$survived > 0 \|\| \$invalid > 0\) \? self::EXIT_SURVIVED : self::EXIT_OK; \/\/ MUT-EXIT.*$/m', '$1self::EXIT_OK;', $text, -1, $count);
 		self::assertSame(1, $count, 'TEST BROKEN: D-MUT10 diversion was not applied');
 		// The mutant Command is loaded before the real one: the engine's other classes come from the package autoloader.
 		$mutantFile = self::$work . '/MutantCommand.php';

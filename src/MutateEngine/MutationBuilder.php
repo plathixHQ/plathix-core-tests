@@ -13,18 +13,34 @@ use PhpParser\NodeTraverser;
  */
 final class MutationBuilder
 {
+	/** @var list<string> functions left out by `@mutation-skip`, each with its reason: the skip is shown in the step summary, not silent */
+	private array $skipped = [];
+
 	/** @param list<string> $skipParams parameters that are not mutated */
 	public function __construct(private array $skipParams)
 	{
 	}
 
+	/** @return list<string> "line N: reason" of every function that `@mutation-skip` left out so far */
+	public function skipped(): array
+	{
+		return array_values(array_unique($this->skipped));
+	}
+
 	/**
 	 * @return list<array{kind:string,line:int,detail:string,start:int,end:int,text:string}>
+	 * @throws CannotRun when a function carries `@mutation-skip` without a reason
 	 */
 	public function build(Node\FunctionLike $fn, string $code): array
 	{
 		$doc = $fn->getDocComment();
 		if ($doc !== null && str_contains($doc->getText(), '@mutation-skip')) {
+			// A skip is never silent: the reason after the tag is required and goes to the step summary. The reason cannot start with `*`:
+			// in `/** @mutation-skip */` the `*` of the closing `*/` is not a reason.
+			if (!preg_match('/@mutation-skip[ \t]+([^\s*][^\r\n*]*)/', $doc->getText(), $why)) {
+				throw new CannotRun('@mutation-skip without a reason (line ' . $fn->getStartLine() . '): write the reason after the tag');
+			}
+			$this->skipped[] = 'line ' . $fn->getStartLine() . ': ' . trim($why[1]);
 			return [];
 		}
 		$stmts = $fn->getStmts() ?? [];

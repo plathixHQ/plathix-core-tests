@@ -17,6 +17,12 @@ final class Planner
 		$this->builder = new MutationBuilder($o->skipParamNames());
 	}
 
+	/** @return list<string> the functions `@mutation-skip` left out, with their reasons (after plan()) */
+	public function skipped(): array
+	{
+		return $this->builder->skipped();
+	}
+
 	/**
 	 * @return array{0:list<array<string,mixed>>,1:list<array{row:array<string,mixed>,reason:string,approved_by:string}>} plan and excluded mutations
 	 * @throws CannotRun
