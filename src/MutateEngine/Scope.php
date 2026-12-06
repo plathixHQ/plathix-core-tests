@@ -52,10 +52,12 @@ final class Scope
 		if (!preg_match('/^[0-9a-f]{40}$/', $base)) {
 			throw new CannotRun("--scope changed: no base {$o->base} (git merge-base): {$base}");
 		}
-		$diff = shell_exec('git -C ' . escapeshellarg($o->root) . ' diff -U0 --no-color ' . escapeshellarg($base) . ' -- ' . implode(' ', array_map('escapeshellarg', array_map('trim', explode(',', $o->paths)))) . ' 2>&1');
-		if (!is_string($diff)) {
-			throw new CannotRun('git diff failed to execute');
+		// `exec`, not `shell_exec`: a diff with no changes is empty output, and `shell_exec` answers null for it — that is "no change", not a failure.
+		exec('git -C ' . escapeshellarg($o->root) . ' diff -U0 --no-color ' . escapeshellarg($base) . ' -- ' . implode(' ', array_map('escapeshellarg', array_map('trim', explode(',', $o->paths)))) . ' 2>&1', $diffLines, $diffRc);
+		if ($diffRc !== 0) {
+			throw new CannotRun('git diff failed to execute: ' . implode(' ', array_slice($diffLines, 0, 3)));
 		}
+		$diff = implode("\n", $diffLines);
 		$ranges  = [];
 		$current = null;
 		foreach (explode("\n", $diff) as $line) {

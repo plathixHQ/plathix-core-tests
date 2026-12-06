@@ -505,6 +505,52 @@ PHP;
 		}
 	}
 
+	public function testAChangeWithoutPhpIsNothingToCheckNotAFailure(): void
+	{
+		$git = function (string ...$args): void {
+			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			self::assertSame(0, $r['code'], $r['output']);
+		};
+		$git('init', '-q', '.');
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'base');
+		file_put_contents(self::$fx . '/notes.txt', "a change that is not PHP\n");
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'docs only');
+		try {
+			[ $rc, $out ] = $this->engineHere('--paths', 'src/Core', '--scope', 'changed', '--base', 'HEAD~1', '--test-cmd', self::$testCmd);
+			self::assertSame(0, $rc, 'a pull request that changes no PHP has nothing to mutate and must not fail the step: ' . $out);
+			self::assertStringContainsString('nothing to check', $out);
+			[ $rc ] = $this->engineHere('--paths', 'src/Core', '--scope', 'changed', '--base', 'no-such-ref', '--test-cmd', self::$testCmd);
+			self::assertSame(2, $rc, 'an unknown base is still a refusal, not "nothing to check"');
+		} finally {
+			TempTree::remove(self::$fx . '/.git');
+			@unlink(self::$fx . '/notes.txt');
+		}
+	}
+
+	public function testDiversionEmptyDiffIsAFailureIsNoticed(): void
+	{
+		$mutant = $this->mutantEngine('Scope', '/if \(\$diffRc !== 0\) \{/', 'if ($diffLines === []) {');
+		$git    = function (string ...$args): void {
+			$r = Process::run(array_values(array_merge([ 'git', '-C', self::$fx, '-c', 'user.email=t@t', '-c', 'user.name=t' ], $args)));
+			self::assertSame(0, $r['code'], $r['output']);
+		};
+		$git('init', '-q', '.');
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'base');
+		file_put_contents(self::$fx . '/notes.txt', "x\n");
+		$git('add', '-A');
+		$git('commit', '-q', '-m', 'docs only');
+		try {
+			[ $rc ] = $this->engine($mutant, self::$fx, '--paths', 'src/Core', '--scope', 'changed', '--base', 'HEAD~1', '--test-cmd', self::$testCmd);
+			self::assertSame(2, $rc, 'with an empty diff taken for a failure the step is red — D-ENG12: testAChangeWithoutPhpIsNothingToCheckNotAFailure turns red on it');
+		} finally {
+			TempTree::remove(self::$fx . '/.git');
+			@unlink(self::$fx . '/notes.txt');
+		}
+	}
+
 	public function testFormsOfPhp(): void
 	{
 		file_put_contents(self::$fx . '/src/Core/Forms.php', self::FORMS);
