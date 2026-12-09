@@ -22,6 +22,8 @@ final class CommandTest extends TestCase {
 	protected function setUp(): void {
 		$this->root = sys_get_temp_dir() . '/core-tests-seam-' . bin2hex( random_bytes( 6 ) );
 		mkdir( $this->root, 0777, true );
+		// The check runs from the product root and reads its tag-stripping rules; the real rules of core-bin stand in for them.
+		$this->write( 'bin/publish-strip-rules.json', (string) file_get_contents( dirname( \Plathix\DevBin\Support\CoreBin::script( 'strip-comments' ), 2 ) . '/bin/publish-strip-rules.json' ) );
 	}
 
 	protected function tearDown(): void {
@@ -33,6 +35,17 @@ final class CommandTest extends TestCase {
 
 		$this->assertSame( 2, $code );
 		$this->assertStringContainsString( 'Usage: check-internal-ref-seam', $stderr );
+	}
+
+	public function test_without_the_product_rules_the_check_refuses(): void {
+		$this->write( 'src/a.php', "<?php\n// see the docs, " . self::TAG . "\n" );
+		unlink( $this->root . '/bin/publish-strip-rules.json' );
+
+		list( $code, $stdout, $stderr ) = $this->run_command( array( $this->root . '/src' ) );
+
+		$this->assertSame( 2, $code );
+		$this->assertSame( '', $stdout );
+		$this->assertStringContainsString( 'tag-stripping rules not found', $stderr );
 	}
 
 	public function test_clean_tree_exits_zero_and_counts_the_tag_lines(): void {
@@ -110,7 +123,13 @@ final class CommandTest extends TestCase {
 		$this->assertIsResource( $stdout );
 		$this->assertIsResource( $stderr );
 
-		$code = ( new Command() )->run( $paths, $stdout, $stderr );
+		$cwd = (string) getcwd();
+		chdir( $this->root );
+		try {
+			$code = ( new Command() )->run( $paths, $stdout, $stderr );
+		} finally {
+			chdir( $cwd );
+		}
 
 		rewind( $stdout );
 		rewind( $stderr );

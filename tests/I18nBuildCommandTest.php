@@ -122,7 +122,7 @@ PHP);
 		self::assertSame(1, $rc);
 		self::assertStringContainsString('is not what', $err);
 		self::assertStringContainsString('+msgid "Brand new"', $err);
-		self::assertStringContainsString('Fix: bash bin/build-i18n.sh', $err);
+		self::assertStringContainsString('Fix: pnpm run build:i18n', $err);
 	}
 
 	public function testCheckFailsOnHandEditedLayout(): void

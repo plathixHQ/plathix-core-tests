@@ -27,12 +27,12 @@ final class WpCliZipParityTest extends TestCase
 	{
 		$pro    = ProductTrees::pro();
 		$parity = new ZipParity();
-		$copy   = sys_get_temp_dir() . '/plx-zip-copy-' . bin2hex(random_bytes(5));
+		$copy   = sys_get_temp_dir() . '/plx-core-bin-copy-' . bin2hex(random_bytes(5));
+		mkdir($copy, 0777, true);
 		try {
-			$parity->copyRepo($pro, $copy);
-			$parity->disableDocblockProtection($copy);
-			$fromSource = ( new Resolver() )->resolve($copy . '/src/Modules/Cli')['lines'];
-			$fromZip    = $parity->listFromBuiltZip($copy, ProductTrees::free());
+			$parity->disableDocblockProtection($parity->copyCoreBin($pro, $copy));
+			$fromSource = ( new Resolver() )->resolve($pro . '/src/Modules/Cli')['lines'];
+			$fromZip    = $parity->listFromBuiltZip($pro, ProductTrees::free(), $copy);
 			self::assertNotSame($fromSource, $fromZip, 'the mutation did not change the list — the self-check is dead');
 		} finally {
 			TempTree::remove($copy);

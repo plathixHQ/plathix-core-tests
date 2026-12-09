@@ -12,7 +12,8 @@ namespace Plathix\DevBin\InternalRefSeam;
 final class Command {
 
 	/**
-	 * Exit codes: 0 no defects, 1 at least one defect, 2 usage error.
+	 * Exit codes: 0 no defects, 1 at least one defect, 2 usage error or the product's tag-stripping rules unavailable
+	 * (the check runs from the product root, as `publish-snapshot` does).
 	 *
 	 * @param list<string> $paths  Paths given on the command line.
 	 * @param resource     $stdout Stream receiving one line per defect.
@@ -24,7 +25,14 @@ final class Command {
 			return 2;
 		}
 
-		$report = ( new Scanner() )->scan( $paths );
+		try {
+			$pattern = StripRules::wrapperPattern( (string) getcwd() );
+		} catch ( \RuntimeException $error ) {
+			fwrite( $stderr, 'check-internal-ref-seam: ' . $error->getMessage() . "\n" );
+			return 2;
+		}
+
+		$report = ( new Scanner( new SeamClassifier( $pattern ) ) )->scan( $paths );
 
 		foreach ( $report->rows as $row ) {
 			fwrite( $stdout, $row . "\n" );

@@ -29,7 +29,6 @@ final class I18nCatalogSyncCheckTest extends TestCase
 	{
 		$tree = new PluginTree();
 		$tree->put('bin/build-i18n.config.json', '{"text_domain":"plathix","locales":["ru_RU"]}');
-		$tree->put('bin/build-i18n.sh', "#!/usr/bin/env bash\necho drift >&2\nexit 1\n");
 		try {
 			$failures = ( new SyncCheck() )->check($tree->root);
 		} finally {

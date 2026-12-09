@@ -12,6 +12,7 @@ namespace Plathix\DevBin\Tests\InternalRefSeam;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Plathix\DevBin\InternalRefSeam\SeamClassifier;
+use Plathix\DevBin\InternalRefSeam\StripRules;
 
 final class SeamClassifierTest extends TestCase {
 
@@ -41,7 +42,7 @@ final class SeamClassifierTest extends TestCase {
 
 	#[DataProvider( 'lines' )]
 	public function test_classification( string $line, ?string $expected_class ): void {
-		$result = ( new SeamClassifier() )->classify( $line );
+		$result = self::classifier()->classify( $line );
 
 		if ( null === $expected_class ) {
 			$this->assertNull( $result );
@@ -53,15 +54,29 @@ final class SeamClassifierTest extends TestCase {
 	}
 
 	public function test_result_text_is_the_line_after_the_cut(): void {
-		$result = ( new SeamClassifier() )->classify( '// see the docs, ' . self::TAG . '' );
+		$result = self::classifier()->classify( '// see the docs, ' . self::TAG . '' );
 
 		$this->assertSame( array( SeamClassifier::DANGLING_PUNCT, '// see the docs,' ), $result );
 	}
 
 	public function test_cyrillic_lowercase_after_the_seam_is_detected(): void {
-		$result = ( new SeamClassifier() )->classify( '// First sentence. ' . self::TAG . ' continuation' );
+		$result = self::classifier()->classify( '// First sentence. ' . self::TAG . ' continuation' );
 
 		$this->assertNotNull( $result );
 		$this->assertSame( SeamClassifier::LOWERCASE_AFTER, $result[0] );
+	}
+
+	public function test_the_tag_is_cut_by_the_wrapper_of_core_bin_not_by_a_copy(): void {
+		// Real rules (core-bin publishes itself with them) absorb the comma after the tag; a wrapper without that part leaves it hanging. If the classifier kept its
+		// own pattern again, both lines would classify the same.
+		$line = '// a, ' . self::TAG . ', b';
+		$own  = new SeamClassifier( StripRules::compile( '@internal' . '-ref\\([^()]*\\)' ) );
+
+		$this->assertNull( self::classifier()->classify( $line ) );
+		$this->assertSame( SeamClassifier::DOUBLE_PUNCT, $own->classify( $line )[0] ?? null );
+	}
+
+	private static function classifier(): SeamClassifier {
+		return new SeamClassifier( StripRules::wrapperPattern( dirname( \Plathix\DevBin\Support\CoreBin::script( 'strip-comments' ), 2 ) ) );
 	}
 }

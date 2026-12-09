@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\WpCliCommands;
 
+use Plathix\DevBin\Support\CoreBin;
 use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
 
 /**
  * Every WP-CLI subcommand from `src/Modules/Cli` of PRO survives the comment-stripping pipeline that the
  * release ZIP goes through: the list of subcommands from the sources matches the list from the real built archive
- * (`bin/build-pro-zip.sh test` of the PRO repository). The build stays a script of the repository; here it is called.
+ * (`build-zip <repository> test` of core-bin, the same build the product runs).
  */
 final class ZipParity
 {
@@ -21,23 +22,23 @@ final class ZipParity
 	/**
 	 * The list of subcommands from the archive built in `$repo`.
 	 *
+	 * @param string|null $coreBin a core-bin package directory to build with (a mutated copy); the product's own by default
 	 * @return list<string>
 	 * @throws \RuntimeException the build or the unpacking failed
 	 */
-	public function listFromBuiltZip(string $repo, string $freeRoot): array
+	public function listFromBuiltZip(string $repo, string $freeRoot, ?string $coreBin = null): array
 	{
-		$build = Process::run(
-			[ 'bash', 'bin/build-pro-zip.sh', 'test' ],
-			$repo,
-			[ 'PLATHIX_FREE_DIR' => $freeRoot, 'WP_CLI_BIN' => $freeRoot . '/bin/wp-cli-local' ]
-		);
+		$script = $coreBin === null ? CoreBin::script('build-zip', $repo) : $coreBin . '/bin/build-zip.js';
+		// The build's own checks (the artifact authenticity reprint) find core-bin via CORE_BIN: a mutated copy is the whole toolchain.
+		$env    = $coreBin === null ? [ 'PLATHIX_FREE_DIR' => $freeRoot ] : [ 'PLATHIX_FREE_DIR' => $freeRoot, 'CORE_BIN' => $coreBin ];
+		$build  = Process::run([ 'node', $script, $repo, 'test' ], $repo, $env);
 		if ($build['code'] !== 0) {
-			throw new \RuntimeException('build-pro-zip.sh failed: ' . substr($build['output'], -2000));
+			throw new \RuntimeException('build-zip failed: ' . substr($build['output'], -2000));
 		}
-		$zipPath = $repo . '/builds/plathix-pro-latest-test.zip';
-		if (! is_file($zipPath)) {
-			throw new \RuntimeException('no build artifact: ' . $zipPath);
+		if (preg_match('/^LATEST=(.+)$/m', $build['output'], $m) !== 1 || ! is_file(trim($m[1]))) {
+			throw new \RuntimeException('no build artifact reported by build-zip (LATEST=)');
 		}
+		$zipPath = trim($m[1]);
 		$extract = sys_get_temp_dir() . '/plx-zip-extract-' . bin2hex(random_bytes(5));
 		mkdir($extract, 0777, true);
 		try {
@@ -53,28 +54,31 @@ final class ZipParity
 	}
 
 	/**
-	 * An isolated copy of the repository by the rules of its own copy helper; `bin/` is added explicitly, because
-	 * it is not in git.
+	 * A copy of the core-bin package (it has no dependencies: `bin/`, `src/`, `php/`, `package.json`), so that the
+	 * mutation below never touches the package the products use.
 	 *
 	 * @throws \RuntimeException the copy was not created
 	 */
-	public function copyRepo(string $repo, string $dest): void
+	public function copyCoreBin(string $repo, string $dest): string
 	{
-		$script = 'ROOT_DIR="$1"; source "$ROOT_DIR/bin/lib/test-repo-copy.sh"; TEST_REPO_COPY_BUILD_TOOLS+=(bin); copy_repo_for_test "$2" --own-git';
-		$run    = Process::run([ 'bash', '-c', $script, 'copy', $repo, $dest ], $repo);
-		if ($run['code'] !== 0) {
-			throw new \RuntimeException('repository copy not created: ' . trim($run['output']));
+		$source = dirname(CoreBin::script('build-zip', $repo), 2);
+		foreach ([ 'bin', 'src', 'php', 'package.json' ] as $part) {
+			$copy = Process::run([ 'cp', '-R', $source . '/' . $part, $dest . '/' . $part ]);
+			if ($copy['code'] !== 0) {
+				throw new \RuntimeException('core-bin copy not created: ' . trim($copy['output']));
+			}
 		}
+		return $dest;
 	}
 
 	/**
-	 * Disables the WP-CLI docblock guard in the copy's build library: the function returns `false` at once.
+	 * Disables the WP-CLI docblock guard in the copy of core-bin: the function returns `false` at once.
 	 *
 	 * @throws \RuntimeException the mutation anchor was not found — the mutation cannot be counted as applied
 	 */
-	public function disableDocblockProtection(string $copy): void
+	public function disableDocblockProtection(string $coreBinCopy): void
 	{
-		$file = $copy . '/bin/lib/build-zip-common.sh';
+		$file = $coreBinCopy . '/php/comment-strip.php';
 		$text = (string) file_get_contents($file);
 		$new  = preg_replace('/(function bzc_is_wp_cli_doc\(\?string \$class, \?string \$method\): bool \{)/', "$1\n   return false;", $text, 1, $count);
 		if ($new === null || $count !== 1) {

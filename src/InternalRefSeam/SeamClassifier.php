@@ -18,7 +18,17 @@ final class SeamClassifier {
 	public const DANGLING_PUNCT    = 'dangling-punctuation';
 	public const DOUBLE_PUNCT      = 'double-mark';
 	public const LOWERCASE_AFTER   = 'lowercase-after-seam';
-	public const TAG_PATTERN       = '/@internal' . '-ref\([^()]*\)[:,;]?[ \t]?/u';
+
+	/**
+	 * @param string $pattern The tag pattern from {@see StripRules::wrapperPattern()}.
+	 */
+	public function __construct( private readonly string $pattern ) {
+	}
+
+	/** Whether the line carries the tag at all. */
+	public function hasTag( string $line ): bool {
+		return 1 === preg_match( $this->pattern, $line );
+	}
 
 	/**
 	 * Returns [class, text left after the cut] or null when the cut leaves a whole sentence.
@@ -26,7 +36,7 @@ final class SeamClassifier {
 	 * @return array{0: string, 1: string}|null
 	 */
 	public function classify( string $line ): ?array {
-		$out  = self::rtrim( (string) preg_replace( self::TAG_PATTERN, '', $line ) );
+		$out  = self::rtrim( (string) preg_replace( $this->pattern, '', $line ) );
 		$body = self::trim( ltrim( ltrim( self::trim( $out ), '*' ), '/' ) );
 
 		if ( '' === $body || '*' === $body || '*/' === $body ) {
@@ -43,7 +53,7 @@ final class SeamClassifier {
 			return array( self::DOUBLE_PUNCT, self::trim( $out ) );
 		}
 
-		if ( 1 === preg_match( self::TAG_PATTERN, $line, $match, PREG_OFFSET_CAPTURE ) ) {
+		if ( 1 === preg_match( $this->pattern, $line, $match, PREG_OFFSET_CAPTURE ) ) {
 			$offset = (int) $match[0][1];
 			$length = strlen( $match[0][0] );
 			$left   = self::trim( ltrim( ltrim( self::rtrim( substr( $line, 0, $offset ) ), '*' ), '/' ) );

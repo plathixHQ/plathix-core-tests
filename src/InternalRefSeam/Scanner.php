@@ -14,9 +14,7 @@ final class Scanner {
 	/** Directory name fragments that are never scanned inside any given path. */
 	private const EXCLUDE_DIRS = array( 'PhpstanRules', 'DevContracts', '__tests__', 'node_modules', 'vendor' );
 
-	private const MARKER = '@internal' . '-ref(';
-
-	public function __construct( private readonly SeamClassifier $classifier = new SeamClassifier() ) {
+	public function __construct( private readonly SeamClassifier $classifier ) {
 	}
 
 	/**
@@ -34,7 +32,7 @@ final class Scanner {
 			}
 
 			foreach ( explode( "\n", $content ) as $index => $line ) {
-				if ( ! str_contains( $line, self::MARKER ) ) {
+				if ( ! $this->classifier->hasTag( $line ) ) {
 					continue;
 				}
 				++$total;

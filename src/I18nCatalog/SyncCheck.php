@@ -11,7 +11,7 @@ use Plathix\DevBin\Support\Process;
 
 /**
  * A safety net, not a mechanism: the translation catalog of the repository matches what the generator writes, and is complete.
- *   1. the catalog is exactly what the generator writes (`bin/build-i18n.sh --check`): an added or removed string
+ *   1. the catalog is exactly what the generator writes (`build-i18n <root> --check` of core-bin): an added or removed string
  *      without regeneration, a hand edit, an extra derived file under `languages/`;
  *   2. every code string has a translation, except the accepted debt in `bin/i18n-baseline-<slug>.txt`.
  * The generator is a script of the `core-bin` package (the build is JS on node), called as an external program; the completeness check is a command of this repository (`I18nCompleteness\Command`). There are no second copies of the rules.
