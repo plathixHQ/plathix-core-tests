@@ -111,6 +111,21 @@ final class PublishSnapshotTest extends TestCase
 		self::assertFileDoesNotExist($this->base . '/stage/bin/deploy.sh', 'bin_never');
 	}
 
+	public function testScriptsNamedInComposerJsonAreShipped(): void
+	{
+		// A PHP package names its commands in composer.json "bin"; a snapshot without them ships a package whose commands
+		// composer cannot install (sybered/plathix#1714: the public core-tests lost bin/ this way).
+		$this->put('composer.json', "{\"bin\":[\"bin/check-thing\"]}\n");
+		$this->put('bin/check-thing', "#!/usr/bin/env php\n<?php\n");
+		$this->git('add', '-A');
+		$this->git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'composer');
+
+		[ $rc, , $err ] = $this->stage($this->profile([ 'snapshot_paths' => [ 'main.php', 'src', 'tests', 'package.json', 'composer.json' ] ]));
+
+		self::assertSame(0, $rc, $err);
+		self::assertFileExists($this->base . '/stage/bin/check-thing', 'named by composer.json');
+	}
+
 	public function testSweepKeepMarkersAreTakenOffAndRecordedButTestsShipAsWritten(): void
 	{
 		self::assertSame(0, $this->stage()[0]);
