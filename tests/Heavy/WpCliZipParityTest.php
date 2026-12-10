@@ -20,7 +20,7 @@ final class WpCliZipParityTest extends TestCase
 		$pro    = ProductTrees::pro();
 		$source = ( new Resolver() )->resolve($pro . '/src/Modules/Cli')['lines'];
 		self::assertNotSame([], $source, 'src/Modules/Cli has no subcommands — nothing to prove');
-		self::assertSame($source, ( new ZipParity() )->listFromBuiltZip($pro, ProductTrees::free()));
+		self::assertSame($source, ( new ZipParity() )->listFromBuiltZip($pro, ProductTrees::builtFree()));
 	}
 
 	public function testDisablingDocblockProtectionDivergesTheListsSoTheComparisonIsNotDead(): void
@@ -32,7 +32,7 @@ final class WpCliZipParityTest extends TestCase
 		try {
 			$parity->disableDocblockProtection($parity->copyCoreBin($pro, $copy));
 			$fromSource = ( new Resolver() )->resolve($pro . '/src/Modules/Cli')['lines'];
-			$fromZip    = $parity->listFromBuiltZip($pro, ProductTrees::free(), $copy);
+			$fromZip    = $parity->listFromBuiltZip($pro, ProductTrees::builtFree(), $copy);
 			self::assertNotSame($fromSource, $fromZip, 'the mutation did not change the list — the self-check is dead');
 		} finally {
 			TempTree::remove($copy);

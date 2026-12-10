@@ -66,6 +66,7 @@ PHP;
 	 * @param list<string>         $keys
 	 * @param array<string,string> $extra
 	 * @return array{0:int,1:string}
+	 * @phpstan-impure
 	 */
 	private function runScript(array $keys, string $php = 'succeeded', ?string $act = null, array $extra = []): array
 	{
@@ -89,7 +90,7 @@ PHP;
 		if (! str_contains((string) $out, 'rc=0')) {
 			return [];
 		}
-		$files = array_values(array_diff((array) scandir($this->dir . '/chk'), [ '.', '..', '.git' ]));
+		$files = array_values(array_diff(scandir($this->dir . '/chk') ?: [], [ '.', '..', '.git' ]));
 		sort($files);
 
 		return $files;

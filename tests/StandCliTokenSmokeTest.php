@@ -103,8 +103,8 @@ PHP;
 		self::assertStringContainsString('generate x2 -> stored=2', $out);
 		self::assertStringNotContainsString('REST', $out);
 		$calls = implode(' ', (array) ($this->state()['calls'] ?? []));
-		preg_match('/echo (\S+) \| base64 -d/', $calls, $m);
-		self::assertStringContainsString('PlathixPro', (string) base64_decode($m[1]));
+		self::assertSame(1, preg_match('/echo (\S+) \| base64 -d/', $calls, $m), $calls);
+		self::assertStringContainsString('PlathixPro', (string) base64_decode($m[1] ?? ''));
 	}
 
 	public function testAStandThatDoesNotPersistFailsAndNamesTheRootBug(): void

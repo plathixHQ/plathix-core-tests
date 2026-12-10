@@ -6,6 +6,7 @@ namespace Plathix\DevBin\MutateEngine;
 
 use PhpParser\ParserFactory;
 use Plathix\DevBin\Runnable;
+use Plathix\DevBin\Support\Installation;
 
 /**
  * mutate-engine — T10: acceptance of “Free needs this line now” (standards/free-pro-boundary-standard.md §1).
@@ -68,15 +69,17 @@ final class Command implements Runnable
 	/** @throws CannotRun */
 	private function checkEnvironment(Options $o): void
 	{
-		if (!is_file($o->root . '/vendor/autoload.php')) {
-			throw new CannotRun("missing {$o->root}/vendor/autoload.php (php-parser) — not a Free plugin context");
-		}
-		require_once $o->root . '/vendor/autoload.php';
+		// nikic/php-parser and PHPUnit come from the installation this command runs from,
+		// not from the vendor/ of the checked repository — a plugin keeps its tools apart from its own dependencies.
 		if (!class_exists(ParserFactory::class)) {
-			throw new CannotRun('nikic/php-parser is missing from Free vendor');
+			throw new CannotRun('nikic/php-parser is not installed next to plathix-core-tests (NO_DEP)');
 		}
-		if ($o->testCmd === null && !is_file($o->root . '/vendor/bin/phpunit')) {
-			throw new CannotRun('vendor/bin/phpunit is missing from the Free root');
+		if ($o->testCmd === null) {
+			try {
+				Installation::phpunit();
+			} catch (\RuntimeException $e) {
+				throw new CannotRun($e->getMessage());
+			}
 		}
 		foreach (['rsync', 'timeout'] as $bin) {
 			if (trim((string) shell_exec('command -v ' . $bin)) === '') {
@@ -92,7 +95,7 @@ final class Command implements Runnable
 	 */
 	private function execute(Options $o, Report $report, $out, $err, ?TreeCopy &$tree): int
 	{
-		$testCmd = $o->testCmd ?? 'php vendor/bin/phpunit';
+		$testCmd = $o->testCmd ?? escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(Installation::phpunit());
 		if ($o->skipTests !== null) {
 			// Tests that fail in the unmutated copy for a reason unrelated to the engine (directory traversal order, etc.).
 			$testCmd .= ' --filter ' . escapeshellarg('/^(?!.*(?:' . $o->skipTests . ')).*$/');

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Plathix\DevBin\NoShell;
 
 use Plathix\DevBin\Runnable;
-use Plathix\DevBin\Support\Process;
+use Plathix\DevBin\Support\TreeFiles;
 
 /**
  * CLI `check-no-shell [--include-spec] [DIR]`: the repository must contain no shell files. It looks at ALL git-tracked files
@@ -36,18 +36,16 @@ final class Command implements Runnable
 			}
 		}
 		$dir ??= (string) getcwd();
-		$listed = Process::runSplit([ 'git', '-C', $dir, 'ls-files', '-z' ]);
-		if ($listed['code'] !== 0) {
-			fwrite($err, "check-no-shell: {$dir} is not a git repository or git is unavailable; the check cannot be done\n");
+		try {
+			$tracked = TreeFiles::tracked($dir);
+		} catch (\RuntimeException $e) {
+			fwrite($err, 'check-no-shell: ' . $e->getMessage() . "\n");
 			return 2;
 		}
 		$found = [];
 		$skipped = 0;
 		$total = 0;
-		foreach (explode("\0", $listed['stdout']) as $path) {
-			if ($path === '') {
-				continue;
-			}
+		foreach ($tracked as $path) {
 			$full = $dir . '/' . $path;
 			if (is_link($full) || ! is_file($full)) {
 				continue;

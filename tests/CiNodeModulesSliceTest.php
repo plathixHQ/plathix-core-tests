@@ -79,7 +79,7 @@ SH;
 	/** @return list<string> */
 	private function entries(string $dir): array
 	{
-		return is_dir($dir) ? array_values(array_diff((array) scandir($dir), [ '.', '..' ])) : [];
+		return is_dir($dir) ? array_values(array_diff(scandir($dir) ?: [], [ '.', '..' ])) : [];
 	}
 
 	public function testBuildSwapsInTheSliceAtomically(): void
@@ -98,7 +98,7 @@ SH;
 	{
 		file_put_contents($this->dir . '/stub/pnpm', "#!/usr/bin/env bash\nls >> \"\$PNPM_LOG\"\nmkdir node_modules\n");
 		$this->slice([ 'build', $this->repo() ], $this->dir . '/slices');
-		$files = preg_split('/\s+/', trim((string) file_get_contents($this->dir . '/pnpm.log')));
+		$files = preg_split('/\s+/', trim((string) file_get_contents($this->dir . '/pnpm.log'))) ?: [];
 		sort($files);
 		self::assertSame([ 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml' ], $files);
 	}

@@ -79,7 +79,7 @@ PHP;
 	private function calls(string ...$prefix): array
 	{
 		$file = $this->dir . '/docker.json.calls';
-		$all  = is_file($file) ? array_map(static fn (string $l): array => (array) json_decode($l, true), array_filter(explode("\n", (string) file_get_contents($file)))) : [];
+		$all  = is_file($file) ? array_map(static fn (string $l): array => array_values(array_map('strval', (array) json_decode($l, true))), array_filter(explode("\n", (string) file_get_contents($file)))) : [];
 
 		return array_values(array_filter($all, static fn (array $call): bool => array_slice($call, 0, count($prefix)) === $prefix));
 	}
