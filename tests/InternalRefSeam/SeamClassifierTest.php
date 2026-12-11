@@ -77,6 +77,6 @@ final class SeamClassifierTest extends TestCase {
 	}
 
 	private static function classifier(): SeamClassifier {
-		return new SeamClassifier( StripRules::wrapperPattern( dirname( \Plathix\DevBin\Support\CoreBin::script( 'strip-comments' ), 2 ) ) );
+		return new SeamClassifier( StripRules::wrapperPattern( \Plathix\DevBin\Support\CoreBin::packageDir() ) );
 	}
 }

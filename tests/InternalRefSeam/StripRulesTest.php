@@ -31,7 +31,7 @@ final class StripRulesTest extends TestCase {
 	}
 
 	public function test_the_pattern_is_the_wrapper_of_the_real_rules(): void {
-		$root  = dirname( \Plathix\DevBin\Support\CoreBin::script( 'strip-comments' ), 2 );
+		$root  = \Plathix\DevBin\Support\CoreBin::packageDir();
 		$rules = json_decode( (string) file_get_contents( $root . '/' . StripRules::RULES_FILE ), true );
 
 		$this->assertIsArray( $rules );

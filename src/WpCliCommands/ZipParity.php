@@ -28,7 +28,7 @@ final class ZipParity
 	 */
 	public function listFromBuiltZip(string $repo, string $freeRoot, ?string $coreBin = null): array
 	{
-		$script = $coreBin === null ? CoreBin::script('build-zip', $repo) : $coreBin . '/bin/build-zip.js';
+		$script = $coreBin === null ? CoreBin::script('build-zip', $repo) : CoreBin::scriptIn($coreBin, 'build-zip');
 		// The build's own checks (the artifact authenticity reprint) find core-bin via CORE_BIN: a mutated copy is the whole toolchain.
 		$env    = $coreBin === null ? [ 'PLATHIX_FREE_DIR' => $freeRoot ] : [ 'PLATHIX_FREE_DIR' => $freeRoot, 'CORE_BIN' => $coreBin ];
 		$build  = Process::run([ 'node', $script, $repo, 'test' ], $repo, $env);
@@ -61,7 +61,7 @@ final class ZipParity
 	 */
 	public function copyCoreBin(string $repo, string $dest): string
 	{
-		$source = dirname(CoreBin::script('build-zip', $repo), 2);
+		$source = CoreBin::packageDir($repo);
 		foreach ([ 'bin', 'src', 'php', 'package.json' ] as $part) {
 			$copy = Process::run([ 'cp', '-R', $source . '/' . $part, $dest . '/' . $part ]);
 			if ($copy['code'] !== 0) {

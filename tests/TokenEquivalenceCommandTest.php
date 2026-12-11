@@ -98,8 +98,9 @@ final class TokenEquivalenceCommandTest extends TestCase
 	{
 		$pkg = $this->root . '/node_modules/plathix-core-bin';
 		mkdir($pkg . '/bin', 0700, true);
-		file_put_contents($pkg . '/package.json', '{"name":"plathix-core-bin"}');
-		file_put_contents($pkg . '/bin/strip-comments.js', "process.stderr.write('product copy');\nprocess.exit(7);\n");
+		$map = [ 'name' => 'plathix-core-bin', 'bin' => [ 'strip-comments' => 'bin/strip-comments.js' ] ];
+		file_put_contents($pkg . '/package.json', (string) json_encode($map));
+		file_put_contents($pkg . '/' . $map['bin']['strip-comments'], "process.stderr.write('product copy');\nprocess.exit(7);\n");
 		$saved = getenv('CORE_BIN');
 		putenv('CORE_BIN');
 		try {

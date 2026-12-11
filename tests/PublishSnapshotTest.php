@@ -114,7 +114,7 @@ final class PublishSnapshotTest extends TestCase
 	public function testScriptsNamedInComposerJsonAreShipped(): void
 	{
 		// A PHP package names its commands in composer.json "bin"; a snapshot without them ships a package whose commands
-		// composer cannot install (sybered/plathix#1714: the public core-tests lost bin/ this way).
+		// composer cannot install (the public core-tests once lost bin/ this way).
 		$this->put('composer.json', "{\"bin\":[\"bin/check-thing\"]}\n");
 		$this->put('bin/check-thing', "#!/usr/bin/env php\n<?php\n");
 		$this->git('add', '-A');

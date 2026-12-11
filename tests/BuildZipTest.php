@@ -181,13 +181,21 @@ final class BuildZipTest extends TestCase
 		self::assertSame([ 2, 2, 1 ], $codes);
 	}
 
-	/** Holds the tree lock for `$seconds`, writing the holder to a file; returns the process. */
+	/**
+	 * Holds the tree lock for `$seconds` and returns the process only once the lock is really taken: the holder writes its
+	 * line from inside `flock`, so the line on disk is the signal. A fixed pause instead would race a loaded machine.
+	 */
 	private function holdLock(int $seconds): mixed
 	{
 		$file = $this->tree->root . '/.build.lock';
 		$proc = proc_open([ 'flock', $file, 'sh', '-c', "echo '4242 test-holder' > '{$file}'; sleep {$seconds}" ], [ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', '/dev/null', 'w' ], 2 => [ 'file', '/dev/null', 'w' ] ], $pipes);
 		self::assertIsResource($proc);
-		usleep(400000);
+		$deadline = microtime(true) + 10;
+		while (trim((string) @file_get_contents($file)) !== '4242 test-holder') {
+			self::assertTrue(proc_get_status($proc)['running'], 'TEST BROKEN: the lock holder exited before taking the lock');
+			self::assertLessThan($deadline, microtime(true), 'TEST BROKEN: the lock holder did not take the lock within 10s');
+			usleep(10000);
+		}
 		return $proc;
 	}
 

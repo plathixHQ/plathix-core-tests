@@ -23,7 +23,7 @@ final class CommandTest extends TestCase {
 		$this->root = sys_get_temp_dir() . '/core-tests-seam-' . bin2hex( random_bytes( 6 ) );
 		mkdir( $this->root, 0777, true );
 		// The check runs from the product root and reads its tag-stripping rules; the real rules of core-bin stand in for them.
-		$this->write( 'bin/publish-strip-rules.json', (string) file_get_contents( dirname( \Plathix\DevBin\Support\CoreBin::script( 'strip-comments' ), 2 ) . '/bin/publish-strip-rules.json' ) );
+		$this->write( 'bin/publish-strip-rules.json', (string) file_get_contents( \Plathix\DevBin\Support\CoreBin::packageDir() . '/bin/publish-strip-rules.json' ) );
 	}
 
 	protected function tearDown(): void {

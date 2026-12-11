@@ -266,7 +266,7 @@ final class JsMutateTest extends TestCase
 	 */
 	private function diverted(string $file, string $pattern, string $replacement): string
 	{
-		$bin  = dirname(CoreBin::script('js-mutate', self::$product), 2);
+		$bin  = \Plathix\DevBin\Support\CoreBin::packageDir(self::$product);
 		$copy = self::$work . '/core-bin-' . bin2hex(random_bytes(3));
 		mkdir($copy, 0700, true);
 		self::assertSame(0, Process::run([ 'cp', '-r', $bin . '/bin', $bin . '/src', $bin . '/package.json', $copy . '/' ])['code']);
@@ -282,7 +282,7 @@ final class JsMutateTest extends TestCase
 		$copy = $this->diverted('src/js-mutate/verdict.js', '/if \(expectNonEmpty && report\.total === 0\) \{/', 'if (false) {');
 		$this->put('empty.js', "export const x = 1;\n");
 		$this->put('__tests__/empty.test.js', "import { x } from '../empty.js';\nit( 'x', () => { expect( x ).toBe( 1 ); } );\n");
-		[ $rc ] = $this->mutate([ '--all', '--files', 'web/js/empty.js' ], [], $copy . '/bin/js-mutate.js');
+		[ $rc ] = $this->mutate([ '--all', '--files', 'web/js/empty.js' ], [], \Plathix\DevBin\Support\CoreBin::scriptIn($copy, 'js-mutate'));
 		self::assertSame(0, $rc, 'without the refusal an empty set is green — D-ENG4: testAnEmptySetOfMutantsIsExitTwoNotSuccess turns red on it');
 	}
 
@@ -290,7 +290,7 @@ final class JsMutateTest extends TestCase
 	{
 		$copy = $this->diverted('src/js-mutate/js-mutate.js', "/return 'uncaught';/", "return 'tool';");
 		$this->uncaughtScenario();
-		[ $rc ] = $this->mutate([ '--all', '--kind', 'return-undefined', '--files', 'web/js/uncaught.js' ], [], $copy . '/bin/js-mutate.js');
+		[ $rc ] = $this->mutate([ '--all', '--kind', 'return-undefined', '--files', 'web/js/uncaught.js' ], [], \Plathix\DevBin\Support\CoreBin::scriptIn($copy, 'js-mutate'));
 		self::assertSame(2, $rc, 'without telling "uncaught" from "crashed" the scenario is a tool failure — D-ENG5: testAnUncaughtProductErrorOnAMutantIsCaughtAndCountedSeparately turns red on it');
 	}
 
@@ -299,14 +299,14 @@ final class JsMutateTest extends TestCase
 		$copy = $this->diverted('src/lib/product-root.js', '/return process\.env\.PLATHIX_PRODUCT_ROOT \? path\.resolve\(process\.env\.PLATHIX_PRODUCT_ROOT\) : process\.cwd\(\);/', "return path.resolve(__dirname, '..', '..');");
 		$this->put('calc.js', self::CALC);
 		$this->put('__tests__/calc.test.js', self::DENSE);
-		[ $rc ] = $this->mutate([ '--all', '--files', 'web/js/calc.js' ], [], $copy . '/bin/js-mutate.js');
+		[ $rc ] = $this->mutate([ '--all', '--files', 'web/js/calc.js' ], [], \Plathix\DevBin\Support\CoreBin::scriptIn($copy, 'js-mutate'));
 		self::assertSame(2, $rc, 'a root taken from the place of the package finds no product — D-ENG6: testItRunsFromAnotherDirectoryAndRefusesWithoutARoot turns red on it');
 	}
 
 	public function testDiversionBrokenCommandTurnsTheCanaryRed(): void
 	{
-		$copy = $this->diverted('bin/js-mutate.js', "/require\('\.\.\/src\/js-mutate\/js-mutate\.js'\)\.main\(\);/", 'process.exit(0);');
-		$r    = Process::run([ 'node', $copy . '/bin/js-mutate-canary.js' ], sys_get_temp_dir(), [ 'PLATHIX_PRODUCT_ROOT' => self::$product ]);
+		$copy = $this->diverted(substr(\Plathix\DevBin\Support\CoreBin::script('js-mutate', self::$product), strlen(\Plathix\DevBin\Support\CoreBin::packageDir(self::$product)) + 1), "/require\('\.\.\/src\/js-mutate\/js-mutate\.js'\)\.main\(\);/", 'process.exit(0);');
+		$r    = Process::run([ 'node', \Plathix\DevBin\Support\CoreBin::scriptIn($copy, 'js-mutate-canary') ], sys_get_temp_dir(), [ 'PLATHIX_PRODUCT_ROOT' => self::$product ]);
 		self::assertNotSame(0, $r['code'], 'a mutator that does nothing must not pass the canary — D-ENG7');
 		self::assertStringContainsString('FAIL', $r['output'], 'the canary names the failed check, it does not just stop');
 	}
@@ -314,7 +314,7 @@ final class JsMutateTest extends TestCase
 	public function testDiversionMemoryLimitRemovedIsNoticed(): void
 	{
 		$copy = $this->diverted('src/js-mutate/limit.js', '/if \(alreadyLimited\(Number\(kb\)\)\) \{/', 'if (true) {');
-		$seen = $this->limitsSeenByJest($copy . '/bin/js-mutate.js');
+		$seen = $this->limitsSeenByJest(\Plathix\DevBin\Support\CoreBin::scriptIn($copy, 'js-mutate'));
 		self::assertNotNull($seen, 'TEST BROKEN: jest did not run on the diverted copy');
 		self::assertNotSame('6291456', $seen['ulimit'] ?? null, 'with the limit removed jest runs uncapped — D-ENG11: testTheMutatorNeverRunsWithoutTheMemoryLimit turns red on it');
 	}
