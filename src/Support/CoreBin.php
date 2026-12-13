@@ -6,9 +6,9 @@ namespace Plathix\DevBin\Support;
 
 /**
  * The door to the `core-bin` package (build and release, JS on node). The package is included in the product as an npm dev
- * dependency under the name `plathix-core-bin`; it is searched for via the CORE_BIN variable, then in the product's
- * `node_modules/plathix-core-bin` (the version pinned by the product), then next to this repository (`../core-bin`, developer
- * layout). A command resolves to a file only through the package's own command map (`package.json` → `bin`): a command the
+ * dependency under the name `plathix-core-bin`; it is searched for via the CORE_BIN variable, then by Node's own resolution
+ * from the product root (`require.resolve`: the product's node_modules, or the NODE_PATH a launcher sets when the product's
+ * tools are installed elsewhere), then next to this repository (`../core-bin`, developer layout). A command resolves to a file only through the package's own command map (`package.json` → `bin`): a command the
  * package does not declare, or whose file is missing, is refused here instead of failing later as "file not found" at run time.
  * The only place where the lookup and the name-to-file rule are defined; nobody builds `bin/<name>.js` by hand.
  */
@@ -21,7 +21,7 @@ final class CoreBin
 	{
 		$candidates = [ (string) getenv('CORE_BIN') ];
 		if ($productRoot !== null) {
-			$candidates[] = rtrim($productRoot, '/') . '/node_modules/' . self::PACKAGE;
+			$candidates[] = self::resolvedFrom($productRoot);
 		}
 		$candidates[] = dirname(__DIR__, 3) . '/core-bin';
 		foreach ($candidates as $i => $dir) {
@@ -37,7 +37,7 @@ final class CoreBin
 				throw new \RuntimeException('CORE_BIN=' . $dir . ' is not the ' . self::PACKAGE . ' package (name: ' . var_export($name, true) . ')');
 			}
 		}
-		throw new \RuntimeException('core-bin package not found (CORE_BIN, <product>/node_modules/' . self::PACKAGE . ', ../core-bin)');
+		throw new \RuntimeException('core-bin package not found (CORE_BIN, Node resolution of ' . self::PACKAGE . ' from the product, ../core-bin)');
 	}
 
 	/** @throws \RuntimeException package not found, or the command is not declared by it */
@@ -64,6 +64,17 @@ final class CoreBin
 			throw new \RuntimeException("core-bin command '{$name}' is declared but its file is missing: {$path}");
 		}
 		return $path;
+	}
+
+	/** The package directory Node resolves from $productRoot; '' when Node or the package is not there. */
+	private static function resolvedFrom(string $productRoot): string
+	{
+		$found = Process::runSplit(
+			[ 'node', '-p', "require('path').dirname(require.resolve('" . self::PACKAGE . "/package.json'))" ],
+			rtrim($productRoot, '/')
+		);
+
+		return $found['code'] === 0 ? trim($found['stdout']) : '';
 	}
 
 	/** @return array<string,mixed> the package's `package.json`, empty when unreadable */

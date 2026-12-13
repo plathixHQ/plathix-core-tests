@@ -8,12 +8,13 @@ use Plathix\DevBin\Runnable;
 use Plathix\DevBin\Support\CoreBin;
 use Plathix\DevBin\Support\Process;
 use Plathix\DevBin\Support\TreeFiles;
+use Plathix\DevBin\Support\Installation;
 
 /**
  * Proof that “stripping comments does not change code”: `verify-token-equivalence <repository root>`.
  *
  * Every `src/**.php` and `resources/css/**.css` file in the repository is passed through the `core-bin` stripper; the PHP,
- * HTML, and JS-zone token stream (when the product's `vendor/autoload.php` provides the Peast lexer), and for CSS — the text
+ * HTML, and JS-zone token stream (when the Peast lexer is installed next to these commands), and for CSS — the text
  * without comments and whitespace, must remain the same. Any difference is a finding (the file and the first differing line).
  * The stripper can be replaced (via the constructor), allowing tests to prove that the check actually detects code corruption.
  * Exit codes: 0 — tokens preserved; 1 — differences found; 2 — cannot check honestly (no files, or the stripper failed).
@@ -36,12 +37,10 @@ final class Command implements Runnable
 			return 2;
 		}
 		$root     = rtrim($args[0], '/');
-		$autoload = $root . '/vendor/autoload.php';
-		$lexer    = false;
-		if (is_file($autoload)) {
-			require_once $autoload;
-			$lexer = class_exists(\Peast\Peast::class);
-		}
+		// The Peast lexer comes from the installation this command runs from, not the checked repository:
+		// the stripper gets that installation's autoloader.
+		$autoload = Installation::autoload();
+		$lexer    = class_exists(\Peast\Peast::class);
 		$work = sys_get_temp_dir() . '/plx-tokeq-' . bin2hex(random_bytes(5));
 		try {
 			$php = array_values(array_filter(TreeFiles::listAll($root . '/src'), static fn (string $r): bool => str_ends_with($r, '.php')));

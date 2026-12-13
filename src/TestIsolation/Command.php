@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plathix\DevBin\TestIsolation;
 
 use Plathix\DevBin\Runnable;
+use Plathix\DevBin\Support\Installation;
 
 /**
  * Test isolation gate: `check-test-isolation <repository root> [<test directory>]`.
@@ -20,6 +21,11 @@ use Plathix\DevBin\Runnable;
  */
 final class Command implements Runnable
 {
+	/** @param string|null $phpunit PHPUnit entry script; by default, that of this installation (tests substitute a stub). */
+	public function __construct(private readonly ?string $phpunit = null)
+	{
+	}
+
 	public function run(array $args, $out, $err): int
 	{
 		if (count($args) < 1 || count($args) > 2) {
@@ -29,9 +35,15 @@ final class Command implements Runnable
 		$root = rtrim($args[0], '/');
 		$scan = $root . '/' . ($args[1] ?? 'tests');
 		$rel  = rtrim($args[1] ?? 'tests', '/');
-		$bin  = $root . '/vendor/bin/phpunit';
+		try {
+			// PHPUnit of the installation this command runs from, not the checked repository's vendor/.
+			$bin = $this->phpunit ?? Installation::phpunit();
+		} catch (\RuntimeException $e) {
+			fwrite($err, 'check-test-isolation: ' . $e->getMessage() . "\n");
+			return 2;
+		}
 		if (! is_file($bin)) {
-			fwrite($err, "check-test-isolation: vendor/bin/phpunit not found ({$bin}) — NO_DEP\n");
+			fwrite($err, "check-test-isolation: phpunit not found ({$bin}) — NO_DEP\n");
 			return 2;
 		}
 		if (! is_dir($scan)) {

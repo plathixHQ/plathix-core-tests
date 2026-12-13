@@ -33,6 +33,13 @@ final class PluginTree
 		file_put_contents($path, $content);
 	}
 
+	/** Makes the tree a git repository with every file in it tracked — what a scanner of the repository's files reads. */
+	public function track(): void
+	{
+		\Plathix\DevBin\Support\Process::run([ 'git', '-C', $this->root, 'init', '-q' ]);
+		\Plathix\DevBin\Support\Process::run([ 'git', '-C', $this->root, 'add', '-A' ]);
+	}
+
 	public function remove(): void
 	{
 		TempTree::remove($this->root);
