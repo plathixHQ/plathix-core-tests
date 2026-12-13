@@ -8,6 +8,25 @@ namespace Plathix\DevBin\Support;
 final class TreeFiles
 {
 	/**
+	 * The files of the repository at $root — what git tracks (`git ls-files`), in git's order. An installation next to the
+	 * sources (`vendor/`, `node_modules/`, `tools/dev/vendor/`) is not the repository's and is never listed, without a list of
+	 * names to skip: a scanner of «the product's files» asks this instead of walking the disk (a walk with
+	 * hand-kept exclusions scanned the tool installation once the tools moved to tools/dev).
+	 *
+	 * @return list<string> relative paths
+	 * @throws \RuntimeException when $root is not a git repository or git is unavailable — the scan cannot be done honestly
+	 */
+	public static function tracked(string $root): array
+	{
+		$listed = Process::runSplit([ 'git', '-C', $root, 'ls-files', '-z' ]);
+		if ($listed['code'] !== 0) {
+			throw new \RuntimeException("{$root} is not a git repository or git is unavailable; the check cannot be done");
+		}
+
+		return array_values(array_filter(explode("\0", $listed['stdout']), static fn (string $path): bool => $path !== ''));
+	}
+
+	/**
 	 * @param  list<string> $paths     paths relative to the root: a file or directory
 	 * @param  list<string> $skipPrefix prefixes of relative paths to exclude
 	 * @return list<string> relative file paths in alphabetical order

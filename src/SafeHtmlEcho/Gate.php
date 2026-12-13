@@ -68,18 +68,14 @@ final class Gate
 	}
 
 	/**
-	 * @return list<string> relative paths to root files excluding `tests/`, `vendor/`, and `node_modules/`
+	 * @return list<string> the repository's files ({@see TreeFiles::tracked()}) outside `tests/` and hidden paths — an installation
+	 *         next to the sources is not tracked, so it is never scanned
 	 */
 	private function files(string $root): array
 	{
-		$top = scandir($root);
-		$out = [];
-		foreach ($top === false ? [] : $top as $name) {
-			if ($name[0] === '.' || in_array($name, [ 'tests', 'vendor', 'node_modules' ], true)) {
-				continue;
-			}
-			array_push($out, ...TreeFiles::list($root, [ $name ]));
-		}
-		return $out;
+		return array_values(array_filter(
+			TreeFiles::tracked($root),
+			static fn (string $rel): bool => ! str_starts_with($rel, 'tests/') && ! preg_match('#(^|/)\.#', $rel) && is_file($root . '/' . $rel)
+		));
 	}
 }

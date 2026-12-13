@@ -25,7 +25,7 @@ final class Reprint
 			throw new \RuntimeException('failed to export git HEAD: ' . trim($archive['output']));
 		}
 		if ($strip) {
-			$run = Process::run([ 'node', CoreBin::script('strip-comments', $root), $tree, '--autoload=' . $root . '/vendor/autoload.php' ]);
+			$run = Process::run([ 'node', CoreBin::script('strip-comments', $root), $tree, '--autoload=' . Installation::autoload() ]);
 			if ($run['code'] !== 0) {
 				throw new \RuntimeException('failed to strip comments from the reference: ' . trim($run['output']));
 			}
@@ -63,7 +63,7 @@ final class Reprint
 			throw new \RuntimeException('rerunning php-scoper on git HEAD failed — comparison of src is impossible');
 		}
 		if ($strip) {
-			$cut = Process::run([ 'node', CoreBin::script('strip-comments', $root), $out . '/src', '--autoload=' . $root . '/vendor/autoload.php' ]);
+			$cut = Process::run([ 'node', CoreBin::script('strip-comments', $root), $out . '/src', '--autoload=' . Installation::autoload() ]);
 			if ($cut['code'] !== 0) {
 				throw new \RuntimeException('failed to strip comments from the php-scoper result');
 			}

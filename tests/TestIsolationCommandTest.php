@@ -19,10 +19,10 @@ final class TestIsolationCommandTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->root = sys_get_temp_dir() . '/plx-isolation-' . bin2hex(random_bytes(4));
-		mkdir($this->root . '/vendor/bin', 0700, true);
+		mkdir($this->root . '/tools', 0700, true);
 		mkdir($this->root . '/tests', 0700, true);
 		file_put_contents(
-			$this->root . '/vendor/bin/phpunit',
+			$this->root . '/tools/phpunit',
 			"<?php\n\$f = end(\$argv);\n\$t = file_get_contents(\$f);\n"
 			. "if (str_contains(\$t, 'MARK:FAIL')) { echo 'boom ' . basename(\$f); exit(1); }\n"
 			. "if (str_contains(\$t, 'MARK:LEAK')) { file_put_contents(getenv('TMPDIR') . '/junk.tmp', 'x'); }\n"
@@ -50,7 +50,7 @@ final class TestIsolationCommandTest extends TestCase
 		$err = fopen('php://memory', 'w+');
 		self::assertIsResource($out);
 		self::assertIsResource($err);
-		$rc  = ( new Command() )->run($args, $out, $err);
+		$rc  = ( new Command($this->root . '/tools/phpunit') )->run($args, $out, $err);
 		rewind($out);
 		rewind($err);
 		return [ $rc, (string) stream_get_contents($out), (string) stream_get_contents($err) ];
@@ -108,7 +108,7 @@ final class TestIsolationCommandTest extends TestCase
 
 	public function testMissingPhpunitIsNoDep(): void
 	{
-		unlink($this->root . '/vendor/bin/phpunit');
+		unlink($this->root . '/tools/phpunit');
 		[ $rc, , $err ] = $this->gate([ $this->root ]);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('NO_DEP', $err);

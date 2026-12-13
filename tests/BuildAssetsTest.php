@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Asset build: skip when `assets/` is not older than `resources/`; step order (dependencies, profile checks,
- * output cleanup, webpack, copying CSS not included in the build). `pnpm` and `npx` are stubs that write a call log.
+ * output cleanup, webpack, copying CSS not included in the build). `pnpm` and `wp-scripts` are stubs that write a call log.
  */
 final class BuildAssetsTest extends TestCase
 {
@@ -25,8 +25,8 @@ final class BuildAssetsTest extends TestCase
 		}
 		file_put_contents($this->repo . '/main-plugin.php', "<?php\n/*\n * Plugin Name: T\n */\n");
 		$this->profile([]);
-		foreach ([ 'pnpm', 'npx', 'gate' ] as $tool) {
-			file_put_contents($this->dir . '/stub/' . $tool, "#!/bin/sh\necho \"{$tool} \$*\" >> \"\$CALLS\"\n[ \"\$FAIL_TOOL\" = \"{$tool}\" ] && exit 9\n" . ( $tool === 'npx' ? "echo built > assets/js/app.js; echo built > assets/css/built.css\n" : '' ) . "exit 0\n");
+		foreach ([ 'pnpm', 'wp-scripts', 'gate' ] as $tool) {
+			file_put_contents($this->dir . '/stub/' . $tool, "#!/bin/sh\necho \"{$tool} \$*\" >> \"\$CALLS\"\n[ \"\$FAIL_TOOL\" = \"{$tool}\" ] && exit 9\n" . ( $tool === 'wp-scripts' ? "echo built > assets/js/app.js; echo built > assets/css/built.css\n" : '' ) . "exit 0\n");
 			chmod($this->dir . '/stub/' . $tool, 0755);
 		}
 		file_put_contents($this->repo . '/resources/js/app.js', "import '../css/used.css';\nconst a = './x/imported.css';\n");
@@ -74,7 +74,7 @@ final class BuildAssetsTest extends TestCase
 		$this->profile([ [ $this->dir . '/stub/gate', 'one' ] ]);
 		[ $rc, $out ] = $this->build();
 		self::assertSame(0, $rc, $out);
-		self::assertSame([ 'pnpm install --frozen-lockfile', 'gate one', 'npx wp-scripts build' ], $this->calls());
+		self::assertSame([ 'pnpm install --frozen-lockfile', 'gate one', 'wp-scripts build' ], $this->calls());
 		self::assertFileDoesNotExist($this->repo . '/assets/old.js');
 		self::assertFileDoesNotExist($this->repo . '/assets/old-rtl.css');
 		self::assertFileExists($this->repo . '/assets/keep.txt', 'files of other types are not touched');
@@ -102,7 +102,7 @@ final class BuildAssetsTest extends TestCase
 		$this->age('resources/js/app.js', 100);
 		file_put_contents($this->repo . '/assets/js/app.js', 'built');
 		$this->age('assets/js/app.js', 10);
-		self::assertContains('npx wp-scripts build', ( $this->build([ 'PLX_ASSETS_FORCE_BUILD' => '1' ]) )[0] === 0 ? $this->calls() : []);
+		self::assertContains('wp-scripts build', ( $this->build([ 'PLX_ASSETS_FORCE_BUILD' => '1' ]) )[0] === 0 ? $this->calls() : []);
 	}
 
 	public function testSourceNewerThanAssetsTriggersBuild(): void
@@ -110,7 +110,7 @@ final class BuildAssetsTest extends TestCase
 		file_put_contents($this->repo . '/assets/js/app.js', 'built');
 		$this->age('assets/js/app.js', 100);
 		self::assertSame(0, $this->build()[0]);
-		self::assertContains('npx wp-scripts build', $this->calls());
+		self::assertContains('wp-scripts build', $this->calls());
 	}
 
 	public function testSymlinkedNodeModulesSkipsInstall(): void
@@ -118,7 +118,7 @@ final class BuildAssetsTest extends TestCase
 		mkdir($this->dir . '/shared');
 		symlink($this->dir . '/shared', $this->repo . '/node_modules');
 		$this->build();
-		self::assertSame([ 'npx wp-scripts build' ], $this->calls());
+		self::assertSame([ 'wp-scripts build' ], $this->calls());
 	}
 
 	public function testFailedCheckStopsBeforeAnythingIsDeleted(): void
@@ -134,7 +134,7 @@ final class BuildAssetsTest extends TestCase
 	{
 		self::assertSame(9, $this->build([ 'FAIL_TOOL' => 'pnpm' ])[0]);
 		@unlink($this->dir . '/calls');
-		self::assertSame(9, $this->build([ 'FAIL_TOOL' => 'npx' ])[0]);
+		self::assertSame(9, $this->build([ 'FAIL_TOOL' => 'wp-scripts' ])[0]);
 	}
 
 	public function testMissingProfileIsRefused(): void

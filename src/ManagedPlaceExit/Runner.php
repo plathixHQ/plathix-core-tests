@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Plathix\DevBin\ManagedPlaceExit;
 
+use Plathix\DevBin\Support\Installation;
+
 /**
  * Invariant “the managed-place path does not leave the owner through any channel”: return value, argument, platform call,
  * exception, log, dump, or runtime message — on neither the success path nor the failure path.
@@ -33,9 +35,11 @@ final class Runner
 		if (! is_file($detector)) {
 			throw new \RuntimeException('missing detector ' . $detector);
 		}
-		if (! is_file($freeRoot . '/vendor/autoload.php') || ! is_file($freeRoot . '/vendor/antecedent/patchwork/Patchwork.php')) {
+		if (! is_file($freeRoot . '/vendor/autoload.php')) {
 			throw new \RuntimeException('missing vendor/ (composer install) in ' . $freeRoot);
 		}
+		// Patchwork and the test tools come from the installation this command runs from.
+		Installation::path('antecedent/patchwork');
 		$rootAbs = (string) realpath($root);
 		$work    = sys_get_temp_dir() . '/plathix-managed-exit.' . bin2hex(random_bytes(5));
 		mkdir($work, 0700, true);
@@ -58,8 +62,9 @@ final class Runner
 <?php
 $plathix_scan_repo = (string) getenv( 'PLATHIX_SCAN_REPO' );
 $plathix_scan_src  = (string) getenv( 'PLATHIX_SCAN_SRC' );
-require $plathix_scan_repo . '/vendor/antecedent/patchwork/Patchwork.php';
+require (string) getenv( 'PLATHIX_SCAN_PATCHWORK' );
 require $plathix_scan_repo . '/vendor/autoload.php';
+require (string) getenv( 'PLATHIX_SCAN_TOOLS_AUTOLOAD' );
 spl_autoload_register(
 	static function ( string $class ) use ( $plathix_scan_repo, $plathix_scan_src ): void {
 		$map = [ 'Plathix\\Tests\\' => $plathix_scan_repo . '/tests/', 'Plathix\\' => $plathix_scan_src . '/' ];
@@ -83,7 +88,12 @@ PHP);
 			[ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $work . '/report.json', 'w' ], 2 => [ 'file', $work . '/stderr.txt', 'w' ] ],
 			$pipes,
 			null,
-			array_merge(getenv(), [ 'PLATHIX_SCAN_REPO' => $freeRoot, 'PLATHIX_SCAN_SRC' => $rootAbs . '/src' ])
+			array_merge(getenv(), [
+				'PLATHIX_SCAN_REPO'           => $freeRoot,
+				'PLATHIX_SCAN_SRC'            => $rootAbs . '/src',
+				'PLATHIX_SCAN_PATCHWORK'      => Installation::path('antecedent/patchwork') . '/Patchwork.php',
+				'PLATHIX_SCAN_TOOLS_AUTOLOAD' => Installation::autoload(),
+			])
 		);
 		if (! is_resource($proc)) {
 			throw new \RuntimeException('the perimeter did not start');

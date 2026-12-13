@@ -36,8 +36,10 @@ final class BuildZipI18nTest extends TestCase
 		$this->tree->put('readme.txt', "=== T ===\nStable tag: 1.0.0\n");
 		$this->tree->put('bin/build-i18n.config.json', (string) json_encode([ 'text_domain' => 'plx', 'locales' => [ 'ru_RU' ], 'source_paths' => [ 'src' ], 'exclude_paths' => [], 'bundle_map' => new \stdClass() ]));
 		$this->tree->put('bin/zip-profile.json', (string) json_encode([ 'dev_only_dirs' => [], 'build_only_paths' => [] ]));
-		$this->tree->put('vendor/bin/check-seen', "#!/bin/sh\necho \"seen \$1 \$2\" >> \"\$CALLS\"\n[ -f \"\$1/plx-ru_RU.po\" ] || exit 7\n");
-		chmod($this->tree->root . '/vendor/bin/check-seen', 0755);
+		// The verification command lives in the product's development-tools installation.
+		$this->tree->put('tests/dev-tools.php', "<?php\nreturn dirname(__DIR__) . '/tools/dev/vendor';\n");
+		$this->tree->put('tools/dev/vendor/bin/check-seen', "#!/bin/sh\necho \"seen \$1 \$2\" >> \"\$CALLS\"\n[ -f \"\$1/plx-ru_RU.po\" ] || exit 7\n");
+		chmod($this->tree->root . '/tools/dev/vendor/bin/check-seen', 0755);
 		mkdir($this->tree->root . '/languages', 0700);
 		Process::run([ 'git', '-C', $this->tree->root, 'init', '-q' ]);
 		Process::run([ 'git', '-C', $this->tree->root, 'add', 'plathix.php', 'includes', 'readme.txt', 'uninstall.php' ]);

@@ -29,9 +29,17 @@ final class ZipParity
 	public function listFromBuiltZip(string $repo, string $freeRoot, ?string $coreBin = null): array
 	{
 		$script = $coreBin === null ? CoreBin::script('build-zip', $repo) : CoreBin::scriptIn($coreBin, 'build-zip');
-		// The build's own checks (the artifact authenticity reprint) find core-bin via CORE_BIN: a mutated copy is the whole toolchain.
-		$env    = $coreBin === null ? [ 'PLATHIX_FREE_DIR' => $freeRoot ] : [ 'PLATHIX_FREE_DIR' => $freeRoot, 'CORE_BIN' => $coreBin ];
-		$build  = Process::run([ 'node', $script, $repo, 'test' ], $repo, $env);
+		// The build runs as the product runs it: on the built Free it stands on, with that installation's tools first on PATH
+		// (build-assets → wp-scripts), as the product's own launcher gives them. The build's own checks (the artifact
+		// authenticity reprint) find core-bin via CORE_BIN: a mutated copy is the whole toolchain.
+		$env = [
+			'PLATHIX_FREE_DIR' => $freeRoot,
+			'PATH'             => $freeRoot . '/node_modules/.bin' . PATH_SEPARATOR . (string) getenv('PATH'),
+		];
+		if ($coreBin !== null) {
+			$env['CORE_BIN'] = $coreBin;
+		}
+		$build = Process::run([ 'node', $script, $repo, 'test' ], $repo, $env);
 		if ($build['code'] !== 0) {
 			throw new \RuntimeException('build-zip failed: ' . substr($build['output'], -2000));
 		}

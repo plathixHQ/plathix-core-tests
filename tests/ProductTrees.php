@@ -16,6 +16,19 @@ final class ProductTrees
 		return self::resolve('PLATHIX_FREE_ROOT', 'Free');
 	}
 
+	/**
+	 * The built Free PRO stands on (its `analysis` tree with the test harness), from the variable PRO itself reads —
+	 * `PLATHIX_FREE_DIR`. There is no neighbouring default: Free's source tree is never a built Free.
+	 */
+	public static function builtFree(): string
+	{
+		$dir = getenv('PLATHIX_FREE_DIR');
+		if (! is_string($dir) || $dir === '' || ! is_dir($dir)) {
+			throw new \RuntimeException('no built Free: set PLATHIX_FREE_DIR to the built Free PRO stands on');
+		}
+		return $dir;
+	}
+
 	public static function pro(): string
 	{
 		return self::resolve('PLATHIX_PRO_ROOT', 'Pro');

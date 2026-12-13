@@ -30,6 +30,8 @@ final class BuildZipTest extends TestCase
 		$this->tree->put('tests/ATest.php', '<?php // test');
 		$this->tree->put('docs/x.md', 'doc');
 		$this->tree->put('composer.json', '{}');
+		// The product's development-tools installation: the fixture's own tools/dev/vendor.
+		$this->tree->put('tests/dev-tools.php', "<?php\nreturn dirname(__DIR__) . '/tools/dev/vendor';\n");
 		$this->profiles([ 'steps' => [ 'stage', 'strip-comments', 'purge-roles', 'stamp-version', 'normalize-permissions' ] ]);
 		Process::run([ 'git', '-C', $this->tree->root, 'init', '-q' ]);
 		Process::run([ 'git', '-C', $this->tree->root, 'add', 'plathix.php', 'includes', 'readme.txt', 'src', 'tests', 'docs', 'composer.json', 'uninstall.php' ]);
@@ -92,6 +94,17 @@ final class BuildZipTest extends TestCase
 		return $r;
 	}
 
+	/** The JS lexer comes from the product's tool installation; a product that declares none is refused, by name. */
+	public function testAProductWithoutDevToolsInstallationIsRefusedAtCommentStrip(): void
+	{
+		Process::run([ 'git', '-C', $this->tree->root, 'rm', '-q', 'tests/dev-tools.php' ]);
+		Process::run([ 'git', '-C', $this->tree->root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'no tools' ]);
+		[ $rc, , $err ] = $this->build();
+		self::assertNotSame(0, $rc);
+		self::assertStringContainsString('comment strip: no ', $err);
+		self::assertStringContainsString('declares no development-tools installation', $err);
+	}
+
 	public function testTestBuildProducesAVersionedZipWithoutDevAndBuildOnlyFiles(): void
 	{
 		$before = glob($this->tmp . '/plx-buildzip-test.*') ?: [];
@@ -120,9 +133,9 @@ final class BuildZipTest extends TestCase
 
 	public function testAFailingGateStopsDeliveryAndKeepsTheStageForInspection(): void
 	{
-		mkdir($this->tree->root . '/vendor/bin', 0700, true);
-		file_put_contents($this->tree->root . '/vendor/bin/verify-fail', "#!/bin/sh\necho \"gate saw \$1\" >&2\nexit 1\n");
-		chmod($this->tree->root . '/vendor/bin/verify-fail', 0755);
+		mkdir($this->tree->root . '/tools/dev/vendor/bin', 0700, true);
+		file_put_contents($this->tree->root . '/tools/dev/vendor/bin/verify-fail', "#!/bin/sh\necho \"gate saw \$1\" >&2\nexit 1\n");
+		chmod($this->tree->root . '/tools/dev/vendor/bin/verify-fail', 0755);
 		$this->profiles([ 'steps' => [ 'stage' ], 'verify' => [ [ 'verify-fail', '{zip}' ] ] ]);
 		[ $rc, $out, $err ] = $this->build();
 		self::assertSame(1, $rc);
@@ -284,7 +297,7 @@ final class BuildZipTest extends TestCase
 	public function testBuildsOfDifferentTreesRunAtTheSameTimeWithoutTouchingEachOthersStage(): void
 	{
 		$other = new PluginTree('plathix');
-		foreach ([ 'plathix.php', 'includes/bootstrap.php', 'readme.txt', 'src/A.php', 'composer.json', 'bin/build-profile.json', 'bin/zip-profile.json', 'bin/product-profile.json' ] as $rel) {
+		foreach ([ 'plathix.php', 'includes/bootstrap.php', 'readme.txt', 'src/A.php', 'composer.json', 'tests/dev-tools.php', 'bin/build-profile.json', 'bin/zip-profile.json', 'bin/product-profile.json' ] as $rel) {
 			@mkdir(dirname($other->root . '/' . $rel), 0777, true);
 			copy($this->tree->root . '/' . $rel, $other->root . '/' . $rel);
 		}
