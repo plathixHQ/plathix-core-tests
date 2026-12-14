@@ -5,19 +5,30 @@ declare(strict_types=1);
 namespace Plathix\DevBin\MutateEngine;
 
 use PhpParser\Node;
+use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 
 /**
  * Mutations of one function using the nikic/php-parser AST from vendor Free; edits replace [start,end] with text based on source-text positions.
- * Types: body (body → type default value), branch (if/match/switch/?:/??/&&/||/??=/?-> branches), param, field.
+ * Types: body (body → type default value), branch (if/match/switch/?:/??/&&/||/??=/?-> branches), param, field,
+ * call (a statement that is a method/static call or `new` → `;`), assign (`$v = …;` and every later statement of the same list
+ * that mentions `$v` → `;`), own (`new <Class>(…)` of the product's own-instance class → the product's own instance).
+ * call, assign and own are what makes an explicit call with a foreign value visible: it rides next to a needed call, and a
+ * body mutant is caught by the needed one.
  */
 final class MutationBuilder
 {
+	/** Every kind of mutation this builder makes: the one list, the closed exclusion list accepts exactly these */
+	public const KINDS = ['body', 'branch', 'param', 'field', 'call', 'assign', 'own'];
+
 	/** @var list<string> functions left out by `@mutation-skip`, each with its reason: the skip is shown in the step summary, not silent */
 	private array $skipped = [];
 
-	/** @param list<string> $skipParams parameters that are not mutated */
-	public function __construct(private array $skipParams)
+	/**
+	 * @param list<string>     $skipParams parameters that are not mutated
+	 * @param OwnInstance|null $own        the product's own instance (`--own-instance`); without it there is no `own` mutation
+	 */
+	public function __construct(private array $skipParams, private ?OwnInstance $own = null)
 	{
 	}
 
@@ -28,10 +39,11 @@ final class MutationBuilder
 	}
 
 	/**
+	 * @param  string $name the function's fully qualified name (`Fqcn::method`): `own` is not built inside the own-instance class
 	 * @return list<array{kind:string,line:int,detail:string,start:int,end:int,text:string}>
 	 * @throws CannotRun when a function carries `@mutation-skip` without a reason
 	 */
-	public function build(Node\FunctionLike $fn, string $code): array
+	public function build(Node\FunctionLike $fn, string $code, string $name): array
 	{
 		$doc = $fn->getDocComment();
 		if ($doc !== null && str_contains($doc->getText(), '@mutation-skip')) {
@@ -79,11 +91,89 @@ final class MutationBuilder
 			$add('param', $param->getStartLine(), "parameter \${$name} → {$default}", $range[0], $range[0] - 1, "\${$name} = {$default}; ");
 		}
 
-		// branch, field
+		// branch, field, own
 		foreach ($sites->nodes as $n) {
 			$this->siteMutations($n, $code, $add);
+			if ($this->own !== null && $n instanceof Node\Expr\New_ && $this->own->replaces($n, $code, $name)) {
+				$add('own', $n->getStartLine(), self::brief($code, $n) . ' → own instance', $n->getStartFilePos(), $n->getEndFilePos(), '(' . $this->own->expression . ')');
+			}
+		}
+
+		// call, assign: in the body and in every nested statement list
+		foreach (self::statementLists($stmts, $sites->nodes) as $list) {
+			self::listMutations($list, $code, $add);
 		}
 		return $out;
+	}
+
+	/**
+	 * @param list<Node\Stmt>                            $list one statement list
+	 * @param callable(string,int,string,int,int,string):void $add
+	 */
+	private static function listMutations(array $list, string $code, callable $add): void
+	{
+		foreach ($list as $i => $stmt) {
+			if (!$stmt instanceof Node\Stmt\Expression) {
+				continue;
+			}
+			$e = $stmt->expr;
+			if ($e instanceof Node\Expr\MethodCall || $e instanceof Node\Expr\NullsafeMethodCall || $e instanceof Node\Expr\StaticCall || $e instanceof Node\Expr\New_) {
+				// `;` and not '': a braceless body (`if ($x) foo();`) would otherwise take the next statement.
+				$add('call', $stmt->getStartLine(), 'call removed: ' . self::brief($code, $e), $stmt->getStartFilePos(), $stmt->getEndFilePos(), ';');
+			} elseif ($e instanceof Node\Expr\Assign && $e->var instanceof Node\Expr\Variable && is_string($e->var->name) && $e->var->name !== 'this') {
+				// The assignment goes with every later statement that mentions the variable: removed alone, the first use would fail
+				// on an undefined variable and the mutant would be caught by the error, not by a test of what the line is for.
+				$var     = $e->var->name;
+				$removed = [$stmt];
+				foreach (array_slice($list, $i + 1) as $next) {
+					if (self::mentions($next, $var)) {
+						$removed[] = $next;
+					}
+				}
+				$start = $stmt->getStartFilePos();
+				$end   = $removed[count($removed) - 1]->getEndFilePos();
+				$text  = '';
+				$at    = $start;
+				foreach ($removed as $r) {
+					$text .= substr($code, $at, $r->getStartFilePos() - $at) . ';';
+					$at    = $r->getEndFilePos() + 1;
+				}
+				$add('assign', $stmt->getStartLine(), "assignment \${$var} removed with " . (count($removed) - 1) . ' use(s)', $start, $end, $text);
+			}
+		}
+	}
+
+	/**
+	 * The body and every statement list nested in it (branches, loops, try/catch/finally, cases, closures).
+	 *
+	 * @param  array<Node\Stmt> $stmts the body
+	 * @param  list<Node>      $nodes every node of the body
+	 * @return list<list<Node\Stmt>>
+	 */
+	private static function statementLists(array $stmts, array $nodes): array
+	{
+		$lists = [array_values($stmts)];
+		foreach ($nodes as $n) {
+			foreach ($n->getSubNodeNames() as $sub) {
+				$value = $n->{$sub};
+				if (is_array($value) && $value !== [] && array_filter($value, static fn ($v): bool => !$v instanceof Node\Stmt) === []) {
+					$lists[] = array_values($value);
+				}
+			}
+		}
+		return $lists;
+	}
+
+	private static function mentions(Node $node, string $var): bool
+	{
+		return (new NodeFinder())->findFirst($node, static fn (Node $n): bool => $n instanceof Node\Expr\Variable && $n->name === $var) !== null;
+	}
+
+	/** The node's source on one line, cut to 60 characters: the mutation's detail, stable enough for an exclusion record. */
+	private static function brief(string $code, Node $node): string
+	{
+		$text = (string) preg_replace('/\s+/', ' ', self::source($code, $node));
+		return strlen($text) > 60 ? substr($text, 0, 57) . '...' : $text;
 	}
 
 	/** @param callable(string,int,string,int,int,string):void $add */

@@ -18,7 +18,10 @@ use Plathix\DevBin\Support\Installation;
  *   body    function body → return <type's default value> / throw;
  *   branch  each if / elseif / else branch, each match arm, each side of ?: and ?? → removed;
  *   param   each parameter → default value (assignment at the start of the body);
- *   field   each field in `return ['k' => …]` → removed.
+ *   field   each field in `return ['k' => …]` → removed;
+ *   call    each statement that is a method/static call or `new` → removed;
+ *   assign  each `$v = …;` → removed with every later statement of the same list that mentions `$v`;
+ *   own     with --own-instance <Class>=<expr>: each other `new <Class>(…)` → <expr> (the product's own instance).
  * Markers: `@mutation-skip` in a function's docblock means the function is not mutated; parameters from --skip-params
  * (by default `taxonomy`, T11: taxonomy in the engine) are not mutated.
  *
@@ -28,6 +31,7 @@ use Plathix\DevBin\Support\Installation;
  *       [--exclusions <json>] [--mode block|report] [--json <file>]
  *       [--select none|deps] [--select-depth <n>] [--skip-baseline]
  *       [--skip-tests <regex-fragment>] [--test-cmd <cmd>] [--timeout <sec>] [--max-mutants <n>] [--memory-kb <kb>] [--list] [--keep-copy]
+ *       [--own-instance <Class>=<expression>]
  * Without --paths the scope is the product's own PHP in every mode: the PSR-4 directories of its composer.json minus the
  * `dev_only_dirs` of its zip-profile.json; a product that declares none is code 2, never a guess. The test
  * command of every mutant runs under `ulimit -v` (--memory-kb, default 10485760): a mutant is deliberately broken code.

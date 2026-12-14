@@ -189,6 +189,123 @@ final class FormsTest extends TestCase
 
 PHP;
 
+	/**
+	 * The wiring of an engine (`Engine`) to a set (`Slot`): each method next to its needed call carries one extra call, assignment
+	 * or instance with a foreign set that no test notices — the three forms of an explicit call with a foreign value.
+	 */
+	private const SLOT = <<<'PHP'
+<?php
+namespace Fix\Core;
+
+final class Slot
+{
+	public function __construct(public string $name)
+	{
+	}
+}
+
+PHP;
+
+	private const ENGINE = <<<'PHP'
+<?php
+namespace Fix\Core;
+
+final class Engine
+{
+	/** @var list<string> */
+	public static array $log = [];
+
+	public function __construct(private Slot $slot)
+	{
+	}
+
+	public function touch(): void
+	{
+		self::$log[] = $this->slot->name;
+	}
+
+	public function name(): string
+	{
+		return $this->slot->name;
+	}
+}
+
+PHP;
+
+	private const WIRING = <<<'PHP'
+<?php
+namespace Fix\Core;
+
+final class Wiring
+{
+	public ?Engine $extra = null;
+
+	public function stmtLoose(): string
+	{
+		$e = new Engine(new Slot('own'));
+		(new Engine(new Slot('other')))->touch();
+		return $e->name();
+	}
+
+	/** @return list<string> */
+	public function stmtNeeded(): array
+	{
+		Engine::$log = [];
+		(new Engine(new Slot('own')))->touch();
+		return Engine::$log;
+	}
+
+	public function assignLoose(): string
+	{
+		$own   = new Engine(new Slot('own'));
+		$other = new Engine(new Slot('other'));
+		$other->touch();
+		return $own->name();
+	}
+
+	public function paramLoose(): string
+	{
+		return $this->first(new Slot('own'), new Slot('other'));
+	}
+
+	public function paramNeeded(): string
+	{
+		return $this->first(new Slot('other'));
+	}
+
+	private function first(Slot ...$slots): string
+	{
+		$engines = [];
+		foreach ($slots as $s) {
+			$engines[] = new Engine($s);
+		}
+		return $engines[0]->name();
+	}
+}
+
+PHP;
+
+	private const WIRING_TEST = <<<'PHP'
+<?php
+use Fix\Core\Wiring;
+use PHPUnit\Framework\TestCase;
+final class WiringTest extends TestCase
+{
+	public function testWiring(): void
+	{
+		$w = new Wiring();
+		$this->assertSame('own', $w->stmtLoose());
+		$this->assertSame(['own'], $w->stmtNeeded());
+		$this->assertSame('own', $w->assignLoose());
+		$this->assertSame('own', $w->paramLoose());
+		$this->assertSame('other', $w->paramNeeded());
+	}
+}
+
+PHP;
+
+	private const OWN_SLOT = "Fix\\Core\\Slot=new \\Fix\\Core\\Slot('own')";
+
 	private const KNOWN_RED = "<?php\nuse PHPUnit\\Framework\\TestCase;\nfinal class KnownRedTest extends TestCase { public function testKnownRed(): void { \$this->fail(\"known red\"); } }\n";
 
 	private static string $work;
@@ -225,7 +342,7 @@ PHP;
 	protected function setUp(): void
 	{
 		file_put_contents(self::$fx . '/tests/bootstrap.php', self::BOOTSTRAP);
-		foreach ([ 'tests/OtherTest.php', 'tests/Other2Test.php', 'tests/KnownRedTest.php', 'tests/FormsTest.php', 'src/Core/Forms.php', 'src/Core/Skip.php' ] as $extra) {
+		foreach ([ 'tests/OtherTest.php', 'tests/Other2Test.php', 'tests/KnownRedTest.php', 'tests/FormsTest.php', 'src/Core/Forms.php', 'src/Core/Skip.php', 'tests/WiringTest.php', 'src/Core/Wiring.php', 'src/Core/Slot.php', 'src/Core/Engine.php' ] as $extra) {
 			if (is_file(self::$fx . '/' . $extra)) {
 				unlink(self::$fx . '/' . $extra);
 			}
@@ -439,6 +556,82 @@ PHP;
 		self::assertStringContainsString('is stale', $out);
 		file_put_contents(self::$work . '/ex-noreason.json', (string) json_encode([ [ 'function' => $sign, 'line' => (int) $branch[3], 'mutation' => 'branch', 'approved_by' => 'test' ] ]));
 		self::assertSame(2, $this->proCalled('--exclusions', self::$work . '/ex-noreason.json')[0]);
+	}
+
+	/**
+	 * @return array{0:int,1:string,2:list<list<string>>} code, output and TSV rows of the wiring fixture's run
+	 */
+	private function wiring(string $engine, string ...$args): array
+	{
+		foreach ([ 'Slot' => self::SLOT, 'Engine' => self::ENGINE, 'Wiring' => self::WIRING ] as $class => $code) {
+			file_put_contents(self::$fx . '/src/Core/' . $class . '.php', $code);
+		}
+		file_put_contents(self::$fx . '/tests/WiringTest.php', self::WIRING_TEST);
+		$this->fns(...array_map(static fn (string $m): string => 'Fix\Core\Wiring::' . $m, [ 'stmtLoose', 'stmtNeeded', 'assignLoose', 'paramLoose', 'paramNeeded', 'first' ]));
+		$tsv = self::$work . '/wiring-' . bin2hex(random_bytes(3)) . '.tsv';
+		[ $rc, $out ] = $this->engine($engine, self::$fx, '--paths', 'src/Core', '--test-cmd', self::$testCmd, '--timeout', '60', '--scope', 'pro-called', '--functions', self::$work . '/fns.txt', '--out', $tsv, ...$args);
+		return [ $rc, $out, $this->tsv(basename($tsv)) ];
+	}
+
+	/**
+	 * An extra call, an extra assignment with its use and an extra instance in an argument — each next to a
+	 * needed one, none noticed by a test — survive; the needed ones are caught; the own instance written in place is not mutated.
+	 */
+	public function testAnExtraCallAssignmentOrInstanceNextToANeededOneSurvives(): void
+	{
+		[ $rc, $out, $rows ] = $this->wiring(dirname(__DIR__) . '/bin/mutate-engine', '--own-instance', self::OWN_SLOT);
+		self::assertSame(1, $rc, substr($out, 0, 1500));
+		$text = $this->text($rows);
+		foreach ([
+			[ 'stmtLoose', 'call', "Slot('other')", 'SURVIVED' ],
+			[ 'stmtNeeded', 'call', "Slot('own')", 'CAUGHT' ],
+			[ 'assignLoose', 'assign', '$other removed with 1 use', 'SURVIVED' ],
+			[ 'assignLoose', 'assign', '$own removed with 1 use', 'CAUGHT' ],
+			[ 'paramLoose', 'own', "Slot('other')", 'SURVIVED' ],
+			[ 'paramNeeded', 'own', "Slot('other')", 'CAUGHT' ],
+			[ 'Wiring::first', 'assign', '$engines removed with 2 use', 'CAUGHT' ],
+		] as [ $func, $kind, $needle, $result ]) {
+			self::assertTrue($this->verdict($rows, $func, $kind, $needle, $result), "missing {$func} {$kind} {$needle} {$result}:\n{$text}");
+		}
+		self::assertDoesNotMatchRegularExpression("/\town\t[^\n]*Slot\('own'\)/", $text, 'the own instance written in place is not a mutation');
+		[ , , $plain ] = $this->wiring(dirname(__DIR__) . '/bin/mutate-engine');
+		self::assertDoesNotMatchRegularExpression('/\town\t/', $this->text($plain), 'without --own-instance there is no own mutation');
+		self::assertTrue($this->verdict($plain, 'stmtLoose', 'call', "Slot('other')", 'SURVIVED'), 'call and assign do not depend on the option');
+
+		$call = null;
+		foreach ($rows as $r) {
+			if (count($r) > 5 && str_ends_with($r[1], 'Wiring::stmtLoose') && $r[2] === 'call') {
+				$call = $r;
+			}
+		}
+		self::assertNotNull($call);
+		file_put_contents(self::$work . '/ex-call.json', (string) json_encode([ [ 'function' => 'Fix\Core\Wiring::stmtLoose', 'line' => (int) $call[3], 'mutation' => 'call', 'reason' => 'test', 'approved_by' => 'test' ] ]));
+		[ , $exOut ] = $this->wiring(dirname(__DIR__) . '/bin/mutate-engine', '--own-instance', self::OWN_SLOT, '--exclusions', self::$work . '/ex-call.json');
+		self::assertStringContainsString('excluded=1', $exOut, 'the closed list accepts every kind the builder makes');
+	}
+
+	public function testAnOwnInstanceThatIsNotClassEqualsExpressionIsRefused(): void
+	{
+		foreach ([ 'Fix\Core\Slot', '1bad=new X()', "Fix\Core\Slot=new (", 'Fix\Core\Slot=1; 2' ] as $bad) {
+			[ $rc, $out ] = $this->wiring(dirname(__DIR__) . '/bin/mutate-engine', '--own-instance', $bad);
+			self::assertSame(2, $rc, $bad . ': ' . substr($out, 0, 400));
+			self::assertStringContainsString('--own-instance', $out);
+		}
+	}
+
+	/** D-CALL, D-ASSIGN, D-OWN: each operator switched off (or the assignment removed without its uses) — the test notices. */
+	public function testDiversionsOfTheThreeOperatorsAreNoticed(): void
+	{
+		$diversions = [
+			'D-CALL'   => [ '/\$add\(\'call\'/', 'false && $add(\'call\'', 'stmtLoose', 'call' ],
+			'D-ASSIGN' => [ '/if \(self::mentions\(\$next, \$var\)\) \{/', 'if (false) {', 'assignLoose', 'assign' ],
+			'D-OWN'    => [ '/if \(\$this->own !== null && \$n instanceof/', 'if (false && $n instanceof', 'paramLoose', 'own' ],
+		];
+		foreach ($diversions as $id => [ $pattern, $replacement, $func, $kind ]) {
+			[ , $out, $rows ] = $this->wiring($this->mutantEngine('MutationBuilder', $pattern, $replacement), '--own-instance', self::OWN_SLOT);
+			self::assertTrue($this->verdict($rows, $func, 'body', '', 'CAUGHT'), "{$id}: the run did not happen: " . substr($out, 0, 400));
+			self::assertFalse($this->verdict($rows, $func, $kind, '', 'SURVIVED'), "{$id} went unnoticed: " . substr($out, 0, 400));
+		}
 	}
 
 	public function testDenselyCoveredFunctionIsAllCaught(): void

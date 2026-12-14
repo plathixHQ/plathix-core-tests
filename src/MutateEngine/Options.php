@@ -35,6 +35,8 @@ final class Options
 		/** @var list<string> paths (files or directories) left out of the scope; the profile's, never set with --paths */
 		public readonly array $exclude = [],
 		public readonly int $memoryKb = self::DEFAULT_MEMORY_KB,
+		/** `<Class>=<expression>`: the product's own instance for the `own` mutation; checked by {@see OwnInstance::parse()} */
+		public readonly ?string $ownInstance = null,
 	) {
 	}
 
@@ -49,6 +51,7 @@ final class Options
 			'scope' => null, 'functions' => null, 'out' => null, 'base' => 'origin/main',
 			'paths' => null, 'memory-kb' => (string) self::DEFAULT_MEMORY_KB,
 			'skip-params' => 'taxonomy', 'skip-tests' => null, 'test-cmd' => null, 'timeout' => '180', 'max-mutants' => null, 'select' => 'none', 'select-depth' => '2', 'mode' => 'block', 'json' => null, 'exclusions' => null,
+			'own-instance' => null,
 		];
 		$flags = ['list' => false, 'keep-copy' => false, 'skip-baseline' => false];
 		while ($argv) {
@@ -112,6 +115,7 @@ final class Options
 			$flags['skip-baseline'],
 			$exclude,
 			(int) $opt['memory-kb'],
+			$opt['own-instance'],
 		);
 	}
 

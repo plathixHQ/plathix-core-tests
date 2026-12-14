@@ -26,7 +26,7 @@ final class Exclusions
 		if (!is_array($entries) || !array_is_list($entries)) {
 			throw new CannotRun('--exclusions: expected a JSON array of records');
 		}
-		$kinds = ['body', 'branch', 'param', 'field'];
+		$kinds = MutationBuilder::KINDS;
 		$seen  = [];
 		foreach ($entries as $i => $e) {
 			foreach (['function', 'mutation', 'reason', 'approved_by'] as $k) {

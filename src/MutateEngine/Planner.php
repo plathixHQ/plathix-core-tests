@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plathix\DevBin\MutateEngine;
 
 use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 
 /** Mutation plan: functions from scope → list of changes; then exclusions and --max-mutants. */
@@ -12,9 +13,11 @@ final class Planner
 {
 	private MutationBuilder $builder;
 
+	/** @throws CannotRun an `--own-instance` value that is not `<Class>=<expression>` */
 	public function __construct(private Options $o, private Parser $parser)
 	{
-		$this->builder = new MutationBuilder($o->skipParamNames());
+		$own           = $o->ownInstance !== null ? OwnInstance::parse($o->ownInstance, $parser) : null;
+		$this->builder = new MutationBuilder($o->skipParamNames(), $own);
 	}
 
 	/** @return list<string> the functions `@mutation-skip` left out, with their reasons (after plan()) */
@@ -48,7 +51,7 @@ final class Planner
 				if ($changed !== null && !$this->touchesChange($changed[$rel], $f['node'])) {
 					continue;
 				}
-				foreach ($this->builder->build($f['node'], $code) as $m) {
+				foreach ($this->builder->build($f['node'], $code, $f['name']) as $m) {
 					$plan[] = ['file' => $rel, 'name' => $f['name']] + $m;
 				}
 			}
@@ -116,6 +119,11 @@ final class Planner
 		} catch (\Throwable $e) {
 			throw new CannotRun("could not parse {$rel}: " . $e->getMessage());
 		}
+		// Names as attributes only (`resolvedName`): the nodes and their source positions, which the mutations cut by, stay as written.
+		// A pass of its own: the collector does not descend into a function, and in a shared pass the resolver would not either.
+		$resolver = new NodeTraverser();
+		$resolver->addVisitor(new NameResolver(null, ['replaceNodes' => false]));
+		$resolver->traverse($ast ?? []);
 		$collector = new FunctionCollector();
 		$traverser = new NodeTraverser();
 		$traverser->addVisitor($collector);
@@ -134,7 +142,7 @@ final class Planner
 		foreach ($files as $rel) {
 			[$code, $functions] = $this->parseFile($rel);
 			foreach ($functions as $f) {
-				foreach ($this->builder->build($f['node'], $code) as $m) {
+				foreach ($this->builder->build($f['node'], $code, $f['name']) as $m) {
 					$existing[$f['name']][] = $m;
 				}
 			}
