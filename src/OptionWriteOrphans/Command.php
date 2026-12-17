@@ -22,7 +22,7 @@ final class Command implements Runnable
 		}
 		try {
 			$ctx    = PluginContext::detect($args[0]);
-			$result = ( new Detector() )->detect((string) realpath($ctx->root), $ctx->slug);
+			$result = ( new Detector() )->detect((string) realpath($ctx->root));
 		} catch (\RuntimeException $e) {
 			fwrite($err, 'check-option-write-orphans: ' . $e->getMessage() . "\n");
 			return 2;

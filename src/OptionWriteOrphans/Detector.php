@@ -15,6 +15,10 @@ namespace Plathix\DevBin\OptionWriteOrphans;
  * Limitation: a fully dynamic key name (`'plathix_' . $x`, `sprintf`, a helper call as an argument) is not covered
  * for either writes or reads.
  *
+ * The verdict depends on the scanned tree only: every PHP file under the scanned directories is read (no directory is
+ * skipped by name), and there is no list of exempt keys and no product input, so a key that is written but never read
+ * cannot be hidden or declared acceptable — the pair is fixed by adding the reader or removing the write.
+ *
  * `OptionWrite::ifChanged` contributes only the write key: internally, the wrapper itself calls `get_option` for
  * comparison, and counting that read would mean that any write through the wrapper satisfies itself.
  */
@@ -22,30 +26,14 @@ final class Detector
 {
 	public const SCAN_DIRS = [ 'src', 'includes' ];
 
-	public const SKIP_DIR_NAMES = [ 'node_modules', 'vendor', '__tests__' ];
-
 	/** Value of a constant declared twice in one class with different values. */
 	public const AMBIGUOUS = 'AMBIGUOUS';
-
-	/**
-	 * Keys without readers confirmed to be intentionally write-only; each has a verified reason recorded.
-	 * Listed by plugin slug; empty for Free.
-	 *
-	 * @var array<string,array<string,string>>
-	 */
-	public const KNOWN_WRITE_ONLY = [
-		'plathix'     => [],
-		'plathix-pro' => [
-			'plathix_license_last_error' => 'write-only transient of the License module: there is no reader anywhere in the tree; the decision to add a reader or remove the write belongs to the License domain, not this detector',
-			'plathix_preset_onboarding'  => 'reader is Free (PresetOnboarding::getState() and shouldShowWizard()); the PRO wizard writes only the completed value; the key is tied to the Free constant by the WizardOutcomeTest test',
-		],
-	];
 
 	/**
 	 * @return array{unresolved:list<string>,orphans:list<string>} unresolved write references and keys without readers
 	 * @throws \RuntimeException if a file cannot be read
 	 */
-	public function detect(string $root, string $slug): array
+	public function detect(string $root): array
 	{
 		$files = $this->files(rtrim($root, '/'));
 		$index = $this->constIndex($files);
@@ -60,13 +48,11 @@ final class Detector
 		if ($unresolved !== []) {
 			return [ 'unresolved' => $unresolved, 'orphans' => [] ];
 		}
-		$known   = self::KNOWN_WRITE_ONLY[ $slug ] ?? [];
 		$orphans = array_merge(
 			array_diff($wOpt['keys'], $rOpt['keys']),
 			array_diff($wSite['keys'], $rSite['keys']),
 			array_diff($wTr['keys'], $rTr['keys'])
 		);
-		$orphans = array_values(array_filter($orphans, static fn (string $key): bool => ! array_key_exists($key, $known)));
 		sort($orphans, SORT_STRING);
 		return [ 'unresolved' => [], 'orphans' => $orphans ];
 	}
@@ -98,9 +84,7 @@ final class Detector
 			}
 			$full = $dir . '/' . $name;
 			if (is_dir($full)) {
-				if (! in_array($name, self::SKIP_DIR_NAMES, true)) {
-					$this->walk($full, $out);
-				}
+				$this->walk($full, $out);
 			} elseif (str_ends_with($name, '.php')) {
 				$out[] = $full;
 			}
