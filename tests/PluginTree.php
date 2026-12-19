@@ -19,8 +19,6 @@ final class PluginTree
 		mkdir($this->root . '/bin', 0777, true);
 		file_put_contents($this->root . '/bin/product-profile.json', (string) json_encode([
 			'keys_owner_file'   => $slug === 'plathix' ? 'src/Infrastructure/Keys.php' : '',
-			// version_constant: read by the published core-bin until it reads version_place.
-			'version_constant'  => $slug === 'plathix' ? 'PLATHIX_VERSION' : 'PLATHIX_PRO_VERSION',
 			'version_place'     => [
 				'file'     => 'includes/bootstrap.php',
 				'template' => "define('" . ( $slug === 'plathix' ? 'PLATHIX_VERSION' : 'PLATHIX_PRO_VERSION' ) . "', '{version}');",

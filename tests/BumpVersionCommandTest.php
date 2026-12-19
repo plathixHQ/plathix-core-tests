@@ -34,11 +34,22 @@ final class BumpVersionCommandTest extends TestCase
 		return $tree;
 	}
 
+	/** A Free tree that keeps its version in a class constant, as the profile says; it has no bootstrap file. */
+	private function classConstantTree(): PluginTree
+	{
+		$tree = new PluginTree('plathix');
+		$tree->placeVersion([ 'file' => 'src/Infrastructure/PluginPaths.php', 'template' => "public const VERSION = '{version}';" ]);
+		$tree->put('plathix.php', "<?php\n/**\n * Plugin Name:       Test\n * Version:           1.0.0\n */\n");
+		$tree->put('src/Infrastructure/PluginPaths.php', "<?php\nfinal class PluginPaths\n{\n\tpublic const VERSION = '1.0.0';\n\tpublic const OTHER = '1.0.0';\n}\n");
+		$tree->put('readme.txt', "=== Test ===\nStable tag: 1.0.0\n");
+		return $tree;
+	}
+
 	/** @return array<string,string> relative path → contents of all tree files */
 	private function snapshot(PluginTree $tree): array
 	{
 		$out = [];
-		foreach ([ 'plathix.php', 'plathix-pro.php', 'includes/bootstrap.php', 'readme.txt', 'uninstall.php' ] as $rel) {
+		foreach ([ 'plathix.php', 'plathix-pro.php', 'includes/bootstrap.php', 'src/Infrastructure/PluginPaths.php', 'readme.txt', 'uninstall.php' ] as $rel) {
 			if (is_file($tree->root . '/' . $rel)) {
 				$out[ $rel ] = (string) file_get_contents($tree->root . '/' . $rel);
 			}
@@ -56,6 +67,69 @@ final class BumpVersionCommandTest extends TestCase
 		self::assertStringContainsString(" * Version:           2.3.4\n", $after['plathix.php']);
 		self::assertStringContainsString("define('PLATHIX_VERSION', '2.3.4');\ndefine('OTHER', '1.0.0');", $after['includes/bootstrap.php']);
 		self::assertStringContainsString("Stable tag: 2.3.4\nRequires PHP: 8.1", $after['readme.txt']);
+	}
+
+	public function testFreeProfileWithAClassConstantBumpsThatConstantAndNeedsNoBootstrap(): void
+	{
+		$this->tree = $this->classConstantTree();
+		[ $rc, $out, $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
+		self::assertSame(0, $rc, $err);
+		self::assertSame("plathix version bumped: 1.0.0 -> 2.3.4\n  updated: plathix.php\n  updated: src/Infrastructure/PluginPaths.php\n  updated: readme.txt\n", $out);
+		$after = $this->snapshot($this->tree);
+		self::assertStringContainsString("\tpublic const VERSION = '2.3.4';\n\tpublic const OTHER = '1.0.0';", $after['src/Infrastructure/PluginPaths.php']);
+		self::assertArrayNotHasKey('includes/bootstrap.php', $after, 'the tool creates no file of its own');
+		self::assertStringContainsString(" * Version:           2.3.4\n", $after['plathix.php']);
+		self::assertStringContainsString('Stable tag: 2.3.4', $after['readme.txt']);
+	}
+
+	/**
+	 * The profile names a file that holds no version line: the command refuses with exit 2 and no file is touched — the main
+	 * file and the readme, which it could have bumped, stay as they were.
+	 */
+	public function testProfilePointingAtAFileWithoutTheVersionIsRefusedAndNothingIsChanged(): void
+	{
+		$this->tree = $this->classConstantTree();
+		$this->tree->put('src/Infrastructure/PluginPaths.php', "<?php\nfinal class PluginPaths\n{\n\tpublic const OTHER = '1.0.0';\n}\n");
+		$before = $this->snapshot($this->tree);
+		[ $rc, $out, $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
+		self::assertSame(2, $rc);
+		self::assertSame('', $out);
+		self::assertStringContainsString("public const VERSION = '{version}'; in src/Infrastructure/PluginPaths.php", $err);
+		self::assertSame($before, $this->snapshot($this->tree));
+	}
+
+	public function testProfilePointingAtAMissingFileIsRefusedAndNothingIsChanged(): void
+	{
+		$this->tree = $this->classConstantTree();
+		unlink($this->tree->root . '/src/Infrastructure/PluginPaths.php');
+		$before = $this->snapshot($this->tree);
+		[ $rc, , $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
+		self::assertSame(2, $rc);
+		self::assertStringContainsString('expected file not found', $err);
+		self::assertSame($before, $this->snapshot($this->tree));
+	}
+
+	/** @return array<string,array{0:mixed}> */
+	public static function malformedPlaces(): array
+	{
+		return [
+			'missing'          => [ null ],
+			'no placeholder'   => [ [ 'file' => 'includes/bootstrap.php', 'template' => "define('PLATHIX_VERSION', '1.0.0');" ] ],
+			'two placeholders' => [ [ 'file' => 'includes/bootstrap.php', 'template' => '{version}{version}' ] ],
+			'parent directory' => [ [ 'file' => '../bootstrap.php', 'template' => "'{version}'" ] ],
+		];
+	}
+
+	/** @dataProvider malformedPlaces */
+	public function testAMalformedVersionPlaceIsRefusedAndNothingIsChanged(mixed $place): void
+	{
+		$this->tree = $this->freeTree();
+		$this->tree->placeVersion($place);
+		$before = $this->snapshot($this->tree);
+		[ $rc, , $err ] = CoreBin::run('bump-version', [ $this->tree->root, '2.3.4' ]);
+		self::assertSame(2, $rc);
+		self::assertStringContainsString('requires version_place', $err);
+		self::assertSame($before, $this->snapshot($this->tree));
 	}
 
 	public function testProTreeIsBumpedInTwoPlacesAndReadmeIsLeftAlone(): void

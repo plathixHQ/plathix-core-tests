@@ -46,7 +46,7 @@ final class BuildAssetsTest extends TestCase
 	/** @param list<list<string>> $checks */
 	private function profile(array $checks): void
 	{
-		file_put_contents($this->repo . '/bin/product-profile.json', (string) json_encode([ 'version_constant' => 'X_VERSION', 'version_place' => [ 'file' => 'x.php', 'template' => "'{version}'" ], 'readme_stable_tag' => false, 'pre_build_checks' => $checks ]));
+		file_put_contents($this->repo . '/bin/product-profile.json', (string) json_encode([ 'version_place' => [ 'file' => 'x.php', 'template' => "'{version}'" ], 'readme_stable_tag' => false, 'pre_build_checks' => $checks ]));
 	}
 
 	/**

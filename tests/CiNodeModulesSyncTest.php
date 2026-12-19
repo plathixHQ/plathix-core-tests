@@ -24,7 +24,7 @@ final class CiNodeModulesSyncTest extends TestCase
 		mkdir($this->dir . '/stub');
 		file_put_contents($this->repo . '/pnpm-lock.yaml', "lockfileVersion: 9\n");
 		file_put_contents($this->repo . '/main-plugin.php', "<?php\n/*\n * Plugin Name: T\n */\n");
-		file_put_contents($this->repo . '/bin/product-profile.json', '{"version_constant":"X_VERSION","version_place":{"file":"x.php","template":"v{version}"},"readme_stable_tag":false,"ci_cache_leaf":"leaf"}');
+		file_put_contents($this->repo . '/bin/product-profile.json', '{"version_place":{"file":"x.php","template":"v{version}"},"readme_stable_tag":false,"ci_cache_leaf":"leaf"}');
 		file_put_contents($this->dir . '/stub/pnpm', "#!/bin/sh\necho \"\$*\" >> \"\$CALLS\"\nmkdir -p node_modules && echo installed > node_modules/marker\nexit \${PNPM_RC:-0}\n");
 		chmod($this->dir . '/stub/pnpm', 0755);
 	}
@@ -141,7 +141,7 @@ final class CiNodeModulesSyncTest extends TestCase
 
 	public function testInCiWithoutProfileLeafIsRefused(): void
 	{
-		file_put_contents($this->repo . '/bin/product-profile.json', '{"version_constant":"X_VERSION","version_place":{"file":"x.php","template":"v{version}"},"readme_stable_tag":false}');
+		file_put_contents($this->repo . '/bin/product-profile.json', '{"version_place":{"file":"x.php","template":"v{version}"},"readme_stable_tag":false}');
 		[ $rc, , $err ] = CoreBin::run('ci-node-modules-sync', [], [ 'GITHUB_WORKSPACE' => $this->repo, 'CI_NODE_MODULES_SLICE_DIR' => '' ], $this->repo);
 		self::assertSame(2, $rc);
 		self::assertStringContainsString('no ci_cache_leaf', $err);
