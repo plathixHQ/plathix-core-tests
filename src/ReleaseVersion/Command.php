@@ -10,10 +10,11 @@ use Plathix\DevBin\Support\PluginContext;
 /**
  * Version gate for the built artifact: `verify-release-version <repository root> <zip|stage directory> X.Y.Z`.
  *
- * The artifact version must be clean, with no build suffix: the `Version:` header in the main file, the version constant
- * (`bootstrap`) and, if the product has a readme for WordPress.org, `Stable tag:` must equal `X.Y.Z`; the readme must be no larger than 10000
- * bytes (Plugin Handbook requirement: a file larger than 10k may result in errors). Which constant to check and whether `Stable tag` exists come from the
- * product profile (`bin/product-profile.json`). Exit codes: 0 — clean; 1 — mismatch; 2 — cannot verify reliably
+ * The artifact version must be clean, with no build suffix: the `Version:` header in the main file, the version line at
+ * the product's version place and, if the product has a readme for WordPress.org, `Stable tag:` must equal `X.Y.Z`; the readme
+ * must be no larger than 10000 bytes (Plugin Handbook requirement: a file larger than 10k may result in errors). The version
+ * place (`version_place`: file and line template) and whether `Stable tag` exists come from the product profile
+ * (`bin/product-profile.json`). Exit codes: 0 — clean; 1 — mismatch; 2 — cannot verify reliably
  * (bad arguments, missing profile or artifact, missing required file).
  */
 final class Command implements Runnable
@@ -29,12 +30,13 @@ final class Command implements Runnable
 		[ $root, $artifact, $version ] = $args;
 		try {
 			$ctx = PluginContext::detect($root);
-			if ($ctx->versionConstant === null || $ctx->readmeStableTag === null) {
-				throw new \RuntimeException('bin/product-profile.json lacks version_constant or readme_stable_tag');
+			if ($ctx->versionPlace === null || $ctx->readmeStableTag === null) {
+				throw new \RuntimeException('bin/product-profile.json lacks version_place or readme_stable_tag');
 			}
+			$place = $ctx->versionPlace;
 			$read = $this->reader($artifact, $ctx->slug);
 			$main = $read($ctx->mainFile());
-			$boot = $read('includes/bootstrap.php');
+			$held = $read($place->file);
 			$readme = $ctx->readmeStableTag ? $read('readme.txt') : null;
 		} catch (\RuntimeException $e) {
 			fwrite($err, 'verify-release-version: ' . $e->getMessage() . "\n");
@@ -46,8 +48,8 @@ final class Command implements Runnable
 		if (preg_match('/^ \* Version:[ \t]*' . $clean . '[ \t]*$/m', $main) !== 1) {
 			$bad[] = "Version in {$ctx->mainFile()} does not equal the clean '{$version}' (timestamp junk?)";
 		}
-		if (! str_contains($boot, "'{$ctx->versionConstant}', '{$version}'")) {
-			$bad[] = "{$ctx->versionConstant} does not equal the clean '{$version}'";
+		if (! str_contains($held, $place->render($version))) {
+			$bad[] = "the version in {$place->describe()} does not equal the clean '{$version}'";
 		}
 		if ($readme !== null) {
 			if (preg_match('/^Stable tag:[ \t]*' . $clean . '[ \t]*$/m', $readme) !== 1) {

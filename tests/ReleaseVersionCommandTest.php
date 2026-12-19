@@ -94,7 +94,7 @@ final class ReleaseVersionCommandTest extends TestCase
 		[ $rc, $err ] = $this->check('plathix', $this->zip('plathix', $this->files('plathix', '2.3.4.20261130101010')));
 		self::assertSame(1, $rc);
 		self::assertStringContainsString("Version in plathix.php does not equal the clean '2.3.4' (timestamp junk?)", $err);
-		self::assertStringContainsString("PLATHIX_VERSION does not equal the clean '2.3.4'", $err);
+		self::assertStringContainsString("the version in includes/bootstrap.php (define('PLATHIX_VERSION', '{version}');) does not equal the clean '2.3.4'", $err);
 		[ $rc, $err ] = $this->check('plathix', $this->zip('plathix', $this->files('plathix', '2.3.4', '2.3.4.1')));
 		self::assertSame(1, $rc);
 		self::assertSame("Stable tag in readme.txt does not equal the clean '2.3.4'\n", $err);
@@ -108,7 +108,60 @@ final class ReleaseVersionCommandTest extends TestCase
 		$files['includes/bootstrap.php'] = "<?php\ndefine('PLATHIX_VERSION', '2.3.4');\n";
 		[ $rc, $err ] = $this->check('plathix-pro', $this->zip('plathix-pro', $files));
 		self::assertSame(1, $rc);
-		self::assertStringContainsString("PLATHIX_PRO_VERSION does not equal the clean '2.3.4'", $err);
+		self::assertStringContainsString("the version in includes/bootstrap.php (define('PLATHIX_PRO_VERSION', '{version}');) does not equal the clean '2.3.4'", $err);
+	}
+
+	/**
+	 * Free keeps its version in a class constant, not in bootstrap: the place comes from the profile,
+	 * and a bootstrap file is neither read nor required.
+	 */
+	public function testTheVersionIsCheckedAtThePlaceTheProfileNames(): void
+	{
+		$this->product('plathix')->placeVersion([ 'file' => 'src/Infrastructure/PluginPaths.php', 'template' => "public const VERSION = '{version}';" ]);
+		$files = $this->files('plathix');
+		unset($files['includes/bootstrap.php']);
+		$files['src/Infrastructure/PluginPaths.php'] = "<?php
+final class PluginPaths
+{
+	public const VERSION = '2.3.4';
+}
+";
+		self::assertSame([ 0, '' ], $this->check('plathix', $this->zip('plathix', $files)));
+
+		$files['src/Infrastructure/PluginPaths.php'] = "<?php
+final class PluginPaths
+{
+	public const VERSION = '2.3.4.20261219';
+}
+";
+		[ $rc, $err ] = $this->check('plathix', $this->zip('plathix', $files));
+		self::assertSame(1, $rc);
+		self::assertSame("the version in src/Infrastructure/PluginPaths.php (public const VERSION = '{version}';) does not equal the clean '2.3.4'\n", $err);
+
+		unset($files['src/Infrastructure/PluginPaths.php']);
+		self::assertSame(2, $this->check('plathix', $this->zip('plathix', $files))[0], 'the file of the version place is missing from the artifact');
+	}
+
+	/** @return array<string,array{0:mixed}> */
+	public static function malformedPlaces(): array
+	{
+		return [
+			'no placeholder'      => [ [ 'file' => 'includes/bootstrap.php', 'template' => "define('PLATHIX_VERSION', '2.3.4');" ] ],
+			'two placeholders'    => [ [ 'file' => 'includes/bootstrap.php', 'template' => '{version} {version}' ] ],
+			'parent directory'    => [ [ 'file' => '../bootstrap.php', 'template' => "'{version}'" ] ],
+			'absolute path'       => [ [ 'file' => '/etc/bootstrap.php', 'template' => "'{version}'" ] ],
+			'empty file'          => [ [ 'file' => '', 'template' => "'{version}'" ] ],
+			'not an object'       => [ 'includes/bootstrap.php' ],
+		];
+	}
+
+	/** @dataProvider malformedPlaces */
+	public function testAMalformedVersionPlaceMakesTheCheckImpossible(mixed $place): void
+	{
+		$this->product('plathix')->placeVersion($place);
+		[ $rc, $err ] = $this->check('plathix', $this->zip('plathix', $this->files('plathix')));
+		self::assertSame(2, $rc);
+		self::assertStringContainsString('lacks version_place', $err);
 	}
 
 	public function testReadmeOverTenKilobytesIsRejected(): void

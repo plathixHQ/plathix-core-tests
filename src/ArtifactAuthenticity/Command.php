@@ -16,8 +16,9 @@ use Plathix\DevBin\Support\TreeFiles;
  * Compares each file in the built tree not with the tree itself (it is the result of the same process, so the check would be
  * circular), but with a reference from `git HEAD`: a git-tracked file must match the blob after comments are stripped
  * (`core-bin strip-comments`); only a known transformation for a specific path is allowed — the injected version (the main
- * file header, version constant, `Stable tag`, according to the product profile); when `scoper` is enabled, `src/**.php`
- * files are compared with the blob processed through `php-scoper` in an isolated directory. An untracked file is allowed
+ * file header, the line at the profile's `version_place`, `Stable tag`, according to the product profile); when `scoper` is
+ * enabled, `src/**.php` files are compared with the blob processed through `php-scoper` in an isolated directory, and the
+ * same transformations apply to them. An untracked file is allowed
  * only if it is in the generated file list (`generated_paths` from the distribution profile plus runtime vendor from
  * `composer.lock`). Trailing line endings are not compared (as with the original). All discrepancies are printed.
  * Exit codes: 0 — authentic; 1 — discrepancies; 2 — the check cannot be performed reliably (arguments, missing profile,
@@ -49,8 +50,8 @@ final class Command implements Runnable
 				throw new \RuntimeException("artifact directory not found: {$artifact}");
 			}
 			$ctx = PluginContext::detect($root);
-			if ($ctx->versionConstant === null || $ctx->readmeStableTag === null) {
-				throw new \RuntimeException('bin/product-profile.json does not contain version_constant or readme_stable_tag');
+			if ($ctx->versionPlace === null || $ctx->readmeStableTag === null) {
+				throw new \RuntimeException('bin/product-profile.json does not contain version_place or readme_stable_tag');
 			}
 			mkdir($work, 0700);
 			$expected = Reprint::expectedTree($root, $work);
@@ -91,11 +92,10 @@ final class Command implements Runnable
 				if (rtrim($actual, "\n") === rtrim($blob, "\n")) {
 					continue;
 				}
-				if ($scoped === null || ! str_starts_with($reference, $scoped)) {
-					foreach ($rules[ $rel ] ?? [] as [ $pattern, $replacement ]) {
-						if (rtrim($actual, "\n") === rtrim($this->replacePerLine($blob, $pattern, $replacement), "\n")) {
-							continue 2;
-						}
+				// The version is injected into the scoped tree too: a product may keep it in a class under src/.
+				foreach ($rules[ $rel ] ?? [] as [ $pattern, $replacement ]) {
+					if (rtrim($actual, "\n") === rtrim($this->replacePerLine($blob, $pattern, $replacement), "\n")) {
+						continue 2;
 					}
 				}
 				$bad[] = "the content of '{$rel}' in the artifact does not match the expected reference and is not covered by a known transformation";
@@ -132,11 +132,12 @@ final class Command implements Runnable
 	 */
 	private function rules(PluginContext $ctx, string $version): array
 	{
-		$const = (string) $ctx->versionConstant;
-		$rules = [
-			$ctx->mainFile()         => [ [ '/^( \* Version:[ \t]*).*$/', '${1}' . $version ] ],
-			'includes/bootstrap.php' => [ [ '/define\(\'' . preg_quote($const, '/') . '\', \'[^\']+\'\);/', "define('" . $const . "', '" . $version . "');" ] ],
-		];
+		$place = $ctx->versionPlace;
+		$rules = [ $ctx->mainFile() => [ [ '/^( \* Version:[ \t]*).*$/', '${1}' . $version ] ] ];
+		if ($place !== null) {
+			// preg_replace reads `$` and `\\` in a replacement as references: the rendered line is escaped for it.
+			$rules[ $place->file ][] = [ $place->pattern('[^\s\'"]+'), addcslashes($place->render($version), '\\$') ];
+		}
 		if ($ctx->readmeStableTag === true) {
 			$rules['readme.txt'] = [ [ '/^(Stable tag:[ \t]*).*$/', '${1}' . $version ] ];
 		}

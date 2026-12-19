@@ -148,6 +148,35 @@ final class ArtifactAuthenticityCommandTest extends TestCase
 		self::assertSame([ 0, '' ], $this->check());
 	}
 
+	/**
+	 * The version may live in a class under src/ (Free's `PluginPaths::VERSION`): the stamped version is
+	 * a known transformation of that file even when src/ is compared with the scoper reprint; any other change is not.
+	 */
+	public function testTheVersionStampAtTheProfilesPlaceUnderScoperIsAuthentic(): void
+	{
+		$this->tree->placeVersion([ 'file' => 'src/PluginPaths.php', 'template' => "public const VERSION = '{version}';" ]);
+		$this->tree->put('src/PluginPaths.php', "<?php\nnamespace Plathix;\nfinal class PluginPaths\n{\n\tpublic const VERSION = '1.0.0';\n}\n");
+		$this->tree->put('includes/bootstrap.php', "<?php\n");
+		Process::run([ 'git', '-C', $this->tree->root, 'add', 'src/PluginPaths.php', 'includes/bootstrap.php' ]);
+		Process::run([ 'git', '-C', $this->tree->root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'place' ]);
+		$shim = $this->tree->root . '/tools/vendor/bin';
+		mkdir($shim, 0700, true);
+		file_put_contents($shim . '/php-scoper', "#!/bin/sh\nfor a in \"\$@\"; do case \"\$a\" in --working-dir=*) in=\"\${a#--working-dir=}\";; --output-dir=*) out=\"\${a#--output-dir=}\";; esac; done\nmkdir -p \"\$out\" && cp -a \"\$in/src\" \"\$out/src\"\n");
+		chmod($shim . '/php-scoper', 0755);
+		file_put_contents($this->tree->root . '/scoper.inc.php', '<?php return [];');
+		mkdir($this->tree->root . '/vendor/enshrined', 0700, true);
+		file_put_contents($this->tree->root . '/vendor/enshrined/x.php', '<?php');
+		$this->zip([ 'scoper' => true ]);
+		$this->build();
+		$this->edit('src/PluginPaths.php', fn (string $t): string => str_replace("'1.0.0'", "'2.3.4'", $t));
+		self::assertSame([ 0, '' ], $this->check());
+
+		$this->edit('src/PluginPaths.php', fn (string $t): string => str_replace('final class', 'class', $t));
+		[ $rc, $err ] = $this->check();
+		self::assertSame(1, $rc);
+		self::assertStringContainsString("'src/PluginPaths.php'", $err);
+	}
+
 	public function testScoperEnabledButMissingMakesTheCheckImpossible(): void
 	{
 		$this->zip([ 'scoper' => true ]);
